@@ -1,0 +1,3092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Samarthak - Library Management</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-light: #eff6ff;
+            --primary-dark: #1d4ed8;
+            --bg: #f0f4f8;
+            --bg2: #ffffff;
+            --available: #16a34a;
+            --booked: #dc2626;
+            --selected: #d97706;
+            --dark: #0f172a;
+            --grey: #64748b;
+            --border: #e2e8f0;
+            --card-shadow: 0 4px 24px rgba(37,99,235,0.08), 0 1px 4px rgba(0,0,0,0.05);
+            --radius: 18px;
+            --radius-sm: 10px;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: var(--bg);
+            margin: 0;
+            padding-bottom: 80px;
+            color: var(--dark);
+            min-height: 100vh;
+        }
+
+        /* ===== PAGE LOADER ===== */
+        #page-loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #ffffff;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 99999;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+        #page-loader.hide { opacity: 0; visibility: hidden; }
+        .loader-logo {
+            width: 70px; height: 70px;
+            background: linear-gradient(135deg, #2563eb, #4f46e5);
+            border-radius: 20px;
+            display: flex; align-items: center; justify-content: center;
+            margin-bottom: 20px;
+            animation: loader-pulse 1.5s ease-in-out infinite;
+        }
+        .loader-logo svg { width: 36px; height: 36px; }
+        .loader-text {
+            font-family: 'Sora', sans-serif;
+            font-size: 1.6rem; font-weight: 800;
+            background: linear-gradient(135deg, #2563eb, #4f46e5);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            margin-bottom: 6px;
+        }
+        .loader-sub { font-size: 0.8rem; color: var(--grey); }
+        .loader-dots { display: flex; gap: 6px; margin-top: 20px; }
+        .loader-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--primary); animation: dot-bounce 1.4s ease-in-out infinite;
+        }
+        .loader-dot:nth-child(2) { animation-delay: 0.2s; }
+        .loader-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes loader-pulse { 0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(37,99,235,0.3);} 50%{transform:scale(1.05);box-shadow:0 0 0 12px rgba(37,99,235,0);} }
+        @keyframes dot-bounce { 0%,80%,100%{transform:scale(0.8);opacity:0.5;} 40%{transform:scale(1.2);opacity:1;} }
+
+        /* ===== LOGIN SECTION ===== */
+        #login-sec {
+            background: #f8fafc;
+            background-image:
+                radial-gradient(ellipse at 20% 20%, rgba(37,99,235,0.12) 0, transparent 55%),
+                radial-gradient(ellipse at 80% 80%, rgba(79,70,229,0.10) 0, transparent 55%),
+                radial-gradient(ellipse at 50% 50%, rgba(16,185,129,0.05) 0, transparent 70%);
+            display: flex; align-items: center; justify-content: center;
+            min-height: 100vh; padding: 20px;
+        }
+        .login-card {
+            width: 100%; max-width: 420px;
+            background: #ffffff;
+            border-radius: 28px;
+            box-shadow: 0 20px 60px rgba(37,99,235,0.12), 0 4px 16px rgba(0,0,0,0.06);
+            border: 1px solid rgba(37,99,235,0.1);
+            padding: 0;
+            overflow: hidden;
+            animation: card-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+        }
+        @keyframes card-in { from{opacity:0;transform:translateY(30px) scale(0.95);} to{opacity:1;transform:none;} }
+
+        .login-header-band {
+            background: linear-gradient(135deg, #1e40af 0%, #2563eb 50%, #4f46e5 100%);
+            padding: 32px 36px 28px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .login-header-band::before {
+            content: '';
+            position: absolute; top: -40px; right: -40px;
+            width: 160px; height: 160px;
+            background: rgba(255,255,255,0.07);
+            border-radius: 50%;
+        }
+        .login-header-band::after {
+            content: '';
+            position: absolute; bottom: -30px; left: -30px;
+            width: 120px; height: 120px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 50%;
+        }
+        .login-logo-wrap {
+            width: 60px; height: 60px;
+            background: rgba(255,255,255,0.18);
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 18px;
+            margin: 0 auto 14px;
+            display: flex; align-items: center; justify-content: center;
+            backdrop-filter: blur(10px);
+        }
+        .login-header-band h1 {
+            font-family: 'Sora', sans-serif;
+            font-size: 2rem; font-weight: 800;
+            color: #ffffff;
+            margin: 0 0 4px;
+            letter-spacing: -0.5px;
+        }
+        #login-type-label {
+            color: rgba(255,255,255,0.8);
+            font-size: 0.85rem; font-weight: 600;
+            margin: 0;
+        }
+
+        .login-body { padding: 28px 32px 32px; }
+
+        .pass-wrapper { position: relative; }
+        .toggle-pass {
+            position: absolute; right: 14px; top: 40px;
+            cursor: pointer; font-size: 0.7rem; color: var(--primary);
+            font-weight: 800; letter-spacing: 0.5px;
+            background: var(--primary-light); padding: 2px 8px; border-radius: 20px;
+        }
+
+        /* ===== CROP ===== */
+        .crop-container {
+            width: 100%; background: #000; border-radius: 12px;
+            overflow: hidden; margin-top: 15px; display: none; flex-direction: column;
+        }
+        #crop-image, #sig-crop-image { max-width: 100%; display: block; }
+        .crop-controls { background: #1e293b; padding: 10px; display: flex; justify-content: center; gap: 10px; }
+        .apply-crop-btn { width: auto; padding: 10px 20px; background: #10b981; margin: 0; color: white; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-family: 'Nunito', sans-serif; }
+        .cancel-crop-btn { width: auto; padding: 10px 20px; background: #ef4444; margin: 0; color: white; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-family: 'Nunito', sans-serif; }
+
+        /* ===== BOTTOM NAV ===== */
+        .bottom-nav {
+            position: fixed; bottom: 0; width: 100%;
+            background: #ffffff;
+            border-top: 1px solid var(--border);
+            display: flex;
+            z-index: 1000;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
+        }
+        .nav-item {
+            flex: 1; text-align: center; padding: 13px 8px 10px;
+            font-weight: 700; color: var(--grey);
+            cursor: pointer; font-size: 0.72rem;
+            transition: all 0.2s; position: relative;
+            line-height: 1.3;
+        }
+        .nav-item.active {
+            color: var(--primary);
+        }
+        .nav-item.active::after {
+            content: ''; position: absolute; top: 0; left: 20%; right: 20%;
+            height: 3px; background: var(--primary); border-radius: 0 0 4px 4px;
+        }
+
+        /* ===== CONTAINER & SECTIONS ===== */
+        .container { max-width: 800px; margin: auto; padding: 15px; display: none; }
+        .section { display: none; }
+        .section.active { display: block; animation: fade-up 0.3s ease both; }
+        @keyframes fade-up { from{opacity:0;transform:translateY(14px);} to{opacity:1;transform:none;} }
+
+        /* ===== PANEL ===== */
+        .panel {
+            background: #ffffff;
+            padding: 22px 20px;
+            border-radius: var(--radius);
+            box-shadow: var(--card-shadow);
+            margin-bottom: 18px;
+            border: 1px solid var(--border);
+        }
+        h2 {
+            margin-top: 0; font-size: 0.78rem; color: var(--grey);
+            border-bottom: 2px solid #f1f5f9; padding-bottom: 10px; margin-bottom: 15px;
+            text-transform: uppercase; letter-spacing: 1px; font-weight: 800;
+        }
+
+        /* ===== FORM ELEMENTS ===== */
+        .input-group { margin-bottom: 14px; }
+        label {
+            display: block; font-size: 0.72rem; font-weight: 800;
+            color: #475569; margin-bottom: 5px;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        input, select, textarea {
+            width: 100%; padding: 11px 14px;
+            border: 1.5px solid var(--border);
+            border-radius: var(--radius-sm);
+            box-sizing: border-box; font-size: 0.9rem;
+            font-family: 'Nunito', sans-serif;
+            color: var(--dark);
+            transition: border-color 0.2s, box-shadow 0.2s;
+            background: #fff;
+        }
+        input:focus, textarea:focus, select:focus {
+            border-color: var(--primary); outline: none;
+            box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+        }
+        input[readonly], input[disabled], select[disabled] {
+            background-color: #f8fafc; cursor: default; color: var(--grey);
+        }
+
+        .error-msg { color: #dc2626; font-size: 0.7rem; margin-top: 4px; display: none; font-weight: 700; }
+        .info-text { font-size: 0.7rem; color: var(--grey); margin-top: 4px; line-height: 1.4; }
+
+        button {
+            width: 100%; padding: 13px;
+            background: var(--primary); color: white; border: none;
+            border-radius: var(--radius-sm); font-weight: 800;
+            cursor: pointer; transition: all 0.2s;
+            margin-top: 5px; font-family: 'Nunito', sans-serif;
+            font-size: 0.9rem; letter-spacing: 0.2px;
+        }
+        button:hover { background: var(--primary-dark); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(37,99,235,0.25); }
+        button:active { transform: scale(0.98) translateY(0); }
+
+        .btn-secondary {
+            background: transparent; color: var(--primary);
+            border: 1.5px solid var(--primary); margin-top: 8px;
+        }
+        .btn-secondary:hover { background: var(--primary-light); box-shadow: none; }
+
+        .btn-danger { background: #dc2626; }
+        .btn-danger:hover { background: #b91c1c; box-shadow: 0 4px 12px rgba(220,38,38,0.25); }
+
+        .btn-link {
+            background: transparent; color: var(--primary); border: none;
+            padding: 5px; font-size: 0.8rem; margin-top: 8px;
+            text-decoration: underline; box-shadow: none;
+        }
+        .btn-link:hover { background: transparent; transform: none; box-shadow: none; color: var(--primary-dark); }
+
+        /* ===== REG PREFIX ===== */
+        .reg-prefix-group {
+            display: flex; align-items: center;
+            border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+            overflow: hidden; background: #fff;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .reg-prefix-group:focus-within {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+        }
+        .reg-prefix-group span {
+            padding: 11px 14px; background: var(--primary-light);
+            color: var(--primary); font-weight: 800; font-size: 0.85rem;
+            border-right: 1.5px solid var(--border); white-space: nowrap;
+        }
+        .reg-prefix-group input { border: none !important; border-radius: 0 !important; box-shadow: none !important; }
+
+        /* ===== PRICE TAG ===== */
+        .price-tag {
+            background: linear-gradient(135deg, var(--primary-light), #e0e7ff);
+            padding: 14px; border-radius: var(--radius-sm);
+            font-weight: 900; color: var(--primary);
+            margin-bottom: 15px; text-align: center; font-size: 1.2rem;
+            border: 1.5px dashed var(--primary);
+        }
+
+        /* ===== QR SECTION ===== */
+        .qr-section {
+            display: none; text-align: center; margin: 12px 0; padding: 15px;
+            border: 2px dashed var(--border); border-radius: 12px;
+            background: #f8fafc;
+        }
+        .qr-section img { width: 140px; border-radius: 8px; }
+
+        /* ===== SEAT GRID ===== */
+        .seat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 10px; margin-top: 15px; }
+        .seat {
+            height: 46px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; cursor: pointer; color: white;
+            background: var(--available); font-size: 0.8rem;
+            transition: all 0.15s; box-shadow: 0 2px 6px rgba(22,163,74,0.2);
+        }
+        .seat:hover { transform: scale(1.06); }
+        .seat.booked { background: #fca5a5; color: #991b1b; cursor: not-allowed; box-shadow: none; }
+        .seat.booked:hover { transform: none; }
+        .seat.selected { background: var(--selected); outline: 3px solid #fbbf24; box-shadow: 0 2px 10px rgba(217,119,6,0.4); }
+
+        /* ===== HISTORY CARDS ===== */
+        .history-card {
+            background: #ffffff; padding: 16px; border-radius: 14px; margin-bottom: 12px;
+            border-left: 5px solid var(--primary); box-shadow: var(--card-shadow);
+            border: 1px solid var(--border); border-left: 5px solid var(--primary);
+            transition: transform 0.15s;
+        }
+        .history-card:hover { transform: translateY(-2px); }
+        .card-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+        .btn-edit-h { background: var(--selected); padding: 8px; font-size: 0.7rem; flex: 1; min-width: 60px; }
+        .btn-del-h { background: #dc2626; padding: 8px; font-size: 0.7rem; flex: 1; min-width: 60px; }
+
+        .btn-att-h { background: var(--grey); padding: 8px 6px; font-size: 0.7rem; flex: 1; min-width: 80px; color: white; border:none; border-radius:10px; font-weight:800; cursor:pointer; font-family:'Nunito',sans-serif; transition: all 0.2s; white-space: nowrap; overflow: visible; text-overflow: clip; }
+        .btn-att-h:hover { background: #475569; }
+        .btn-dl-h { background: var(--available); padding: 4px 10px; font-size: 0.65rem; border:none; border-radius:6px; color:white; cursor:pointer; font-weight:800; font-family:'Nunito',sans-serif; transition: all 0.15s; }
+        .btn-dl-h:hover { background: #15803d; }
+
+        /* ===== SHIFT ITEMS ===== */
+        .shift-item {
+            background: #f8fafc; padding: 12px 14px; border-radius: var(--radius-sm);
+            margin-bottom: 10px; display: flex; justify-content: space-between;
+            align-items: center; border: 1px solid var(--border);
+        }
+        .shift-controls { display: flex; gap: 6px; }
+        .btn-del-s { background: #fee2e2; color: #dc2626; border: none; padding: 7px 13px; border-radius: 7px; font-size: 0.7rem; cursor: pointer; font-weight: 800; font-family:'Nunito',sans-serif; transition: all 0.15s; }
+        .btn-del-s:hover { background: #fecaca; }
+        .btn-edit-s { background: #e0f2fe; color: #0369a1; border: none; padding: 7px 13px; border-radius: 7px; font-size: 0.7rem; cursor: pointer; font-weight: 800; font-family:'Nunito',sans-serif; transition: all 0.15s; }
+        .btn-edit-s:hover { background: #bae6fd; }
+
+        /* ===== PREVIEW IMAGES ===== */
+        .preview-img { width: 80px; height: 80px; border-radius: 10px; object-fit: cover; display: none; margin-top: 10px; border: 2px solid var(--primary); }
+        .sig-preview { height: 50px; width: 150px; object-fit: contain; }
+
+        .btn-fee-h { background: #6366f1; padding: 8px; font-size: 0.7rem; flex: 1; min-width: 60px; color: white; border:none; border-radius:10px; font-weight:800; cursor:pointer; font-family:'Nunito',sans-serif; transition: all 0.2s; }
+        .btn-fee-h:hover { background: #4f46e5; }
+        .fee-history-wrapper { width: 100%; overflow-x: auto; margin-top: 10px; -webkit-overflow-scrolling: touch; }
+        .fee-history-table { width: 100%; border-collapse: collapse; min-width: 560px; font-size: 0.8rem; }
+        .fee-history-table th, .fee-history-table td { border: 1px solid var(--border); padding: 10px 12px; text-align: left; }
+        .fee-history-table th { background: #f8fafc; color: var(--grey); text-transform: uppercase; font-size: 0.65rem; font-weight: 800; letter-spacing: 0.5px; }
+        .fee-history-table tr:hover td { background: #fafbff; }
+
+        .fee-action-cell { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 80px; }
+        .btn-fee-edit { background: #f59e0b; color: white; border:none; padding:5px 10px; border-radius:5px; font-size:0.65rem; cursor:pointer; font-family:'Nunito',sans-serif; font-weight:800; width:100%; text-align:center; }
+        .btn-fee-edit:hover { background: #d97706; }
+        .btn-fee-del { background: #dc2626; color: white; border:none; padding:5px 10px; border-radius:5px; font-size:0.65rem; cursor:pointer; font-family:'Nunito',sans-serif; font-weight:800; width:100%; text-align:center; }
+        .btn-fee-del:hover { background: #b91c1c; }
+        .btn-fee-pdf { background: var(--available); color: white; border:none; padding:5px 10px; border-radius:5px; font-size:0.65rem; cursor:pointer; font-family:'Nunito',sans-serif; font-weight:800; width:100%; text-align:center; }
+        .btn-fee-pdf:hover { background: #15803d; }
+
+        /* ===== SEARCH & FILTER ===== */
+        .search-container { width: 100%; margin-bottom: 10px; }
+        .search-container input { padding: 11px 18px; font-size: 0.9rem; border-radius: 30px; border: 1.5px solid var(--border); background: #ffffff; }
+        .filter-tabs { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; padding-bottom: 4px; }
+        .filter-tab {
+            flex-shrink: 0; padding: 7px 16px; font-size: 0.72rem;
+            border-radius: 30px; border: 1.5px solid var(--border);
+            background: white; color: var(--grey); cursor: pointer;
+            font-weight: 700; text-align: center; white-space: nowrap;
+            transition: all 0.2s; font-family: 'Nunito', sans-serif;
+        }
+        .filter-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .filter-tab:hover:not(.active) { border-color: var(--primary); color: var(--primary); }
+
+        /* ===== STUDENT PROFILE ===== */
+        #stu-profile-content {
+            display: grid; grid-template-columns: 88px 1fr; gap: 16px;
+            align-items: center; background: linear-gradient(135deg, var(--primary-light), #e0e7ff);
+            padding: 16px; border-radius: 14px; overflow: hidden;
+        }
+        #stu-profile-content div { min-width: 0; word-break: break-all; }
+
+        @media (min-width: 768px) { .grid-2-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } }
+
+        /* ===== CAMERA OVERLAY ===== */
+        .camera-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.92); z-index: 2000;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .camera-wrap {
+            width: 90%; max-width: 400px;
+            border: 3px solid var(--primary); border-radius: 20px; overflow: hidden;
+            position: relative;
+        }
+        video { width: 100%; height: auto; transform: scaleX(-1); display: block; }
+        .cam-status {
+            color: white; margin-top: 15px; font-weight: 800; font-size: 0.88rem;
+            background: rgba(37,99,235,0.85); padding: 8px 20px;
+            border-radius: 30px; max-width: 90%; text-align: center;
+        }
+        .cam-btns { display: flex; gap: 12px; margin-top: 18px; width: 90%; max-width: 400px; }
+
+        /* ===== ZOOM OVERLAY ===== */
+        .zoom-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.92); z-index: 3000;
+            display: none; align-items: center; justify-content: center; cursor: zoom-out;
+        }
+        .zoom-overlay img { max-width: 92%; max-height: 92%; border-radius: 12px; border: 4px solid white; }
+
+        /* ===== MODALS ===== */
+        .modal {
+            display: none; position: fixed; z-index: 4000; left: 0; top: 0;
+            width: 100%; height: 100%; background: rgba(0,0,0,0.5);
+            align-items: center; justify-content: center;
+            backdrop-filter: blur(4px);
+        }
+        .modal-content {
+            background: white; padding: 28px; border-radius: var(--radius);
+            width: 92%; max-width: 350px; text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+            animation: card-in 0.3s ease both;
+        }
+
+        /* ===== LOCK SCREEN ===== */
+        .lock-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(248,250,252,0.98);
+            backdrop-filter: blur(8px);
+            z-index: 9999; display: none; flex-direction: column;
+            align-items: center; justify-content: center; padding: 30px; text-align: center;
+        }
+        .lock-card {
+            background: white; padding: 40px 32px; border-radius: 24px;
+            box-shadow: 0 20px 60px rgba(220,38,38,0.15);
+            border: 2px solid #fee2e2; max-width: 440px; width: 100%;
+            animation: card-in 0.4s ease both;
+        }
+        .lock-icon { font-size: 3.5rem; margin-bottom: 16px; }
+        .lock-msg { font-size: 0.9rem; color: #1e293b; line-height: 1.7; margin-bottom: 20px; white-space: pre-line; }
+        .lock-due { color: #dc2626; font-weight: 900; font-size: 1rem; }
+
+        /* ===== FEE ALERT ===== */
+        #fee-upcoming-alert {
+            display: none; background: #fffbeb; border: 1px solid #fef3c7;
+            color: #92400e; padding: 12px 14px; border-radius: 12px;
+            margin-bottom: 15px; font-size: 0.8rem; font-weight: 700; text-align: center;
+            border-left: 5px solid #f59e0b;
+        }
+
+        /* ===== HELP CENTER ===== */
+        .help-btn-login {
+            width: 100%; padding: 12px; background: var(--primary-light);
+            color: var(--primary); border: 1.5px solid #bfdbfe; border-radius: var(--radius-sm);
+            font-weight: 800; cursor: pointer; transition: all 0.2s; margin-top: 8px;
+            font-size: 0.88rem; font-family: 'Nunito', sans-serif;
+        }
+        .help-btn-login:hover { background: #dbeafe; transform: translateY(-1px); }
+
+        #help-center-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15,23,42,0.5);
+            backdrop-filter: blur(6px);
+            z-index: 5000; overflow-y: auto; padding: 20px;
+            box-sizing: border-box; align-items: flex-start; justify-content: center;
+        }
+        .help-center-card {
+            width: 100%; max-width: 480px; background: white;
+            border-radius: 24px; box-shadow: 0 25px 60px rgba(0,0,0,0.2);
+            overflow: hidden; margin: 20px auto;
+            animation: card-in 0.35s ease both;
+        }
+        .help-center-header {
+            background: linear-gradient(135deg, #1e40af, #2563eb, #4f46e5);
+            padding: 28px 24px; text-align: center; color: white;
+        }
+        .help-center-header h2 { margin: 0; font-size: 1.4rem; color: white; border: none; padding: 0; text-transform: none; letter-spacing: normal; font-family: 'Sora', sans-serif; }
+        .help-center-header p { margin: 6px 0 0; font-size: 0.82rem; opacity: 0.85; }
+        .help-center-body { padding: 24px; }
+
+        .hc-steps-wrapper { margin-bottom: 20px; }
+        .hc-step-dot {
+            width: 28px; height: 28px; border-radius: 50%; background: #e2e8f0;
+            color: #94a3b8; font-weight: 800; font-size: 0.75rem;
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .hc-step-dot.active { background: var(--primary); color: white; }
+        .hc-step-dot.done { background: #16a34a; color: white; }
+        .hc-step-line { flex: 1; height: 2px; background: #e2e8f0; margin: 0 6px; }
+        .hc-step-line.done { background: #16a34a; }
+        .hc-step-label { font-size: 0.65rem; color: var(--grey); text-align: center; margin-top: 4px; font-weight: 700; }
+
+        /* ===== TICKET BADGES ===== */
+        .ticket-badge {
+            display: inline-block; padding: 3px 10px; border-radius: 20px;
+            font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
+            white-space: nowrap;
+        }
+        .badge-open { background: #dbeafe; color: #1d4ed8; }
+        .badge-working { background: #fef9c3; color: #854d0e; }
+        .badge-waiting { background: #fce7f3; color: #9d174d; }
+        .badge-closed { background: #dcfce7; color: #15803d; }
+
+        #ticket-detail-modal {
+            display: none; position: fixed; z-index: 6000; left: 0; top: 0;
+            width: 100%; height: 100%; background: rgba(0,0,0,0.6);
+            overflow-y: auto; padding: 20px; box-sizing: border-box;
+            backdrop-filter: blur(4px);
+        }
+        #ticket-detail-modal.modal-open { display: block; }
+        .ticket-detail-inner {
+            background: white; border-radius: 20px; width: 100%; max-width: 560px;
+            margin: 20px auto; overflow: hidden;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.25);
+            animation: card-in 0.3s ease both;
+        }
+        .ticket-detail-header {
+            background: linear-gradient(135deg, #1e293b, #334155);
+            padding: 16px 18px; color: white;
+        }
+        .ticket-detail-header-top {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 10px; gap: 8px;
+        }
+        .ticket-detail-header-top h3 { margin: 0; font-size: 1rem; flex: 1; min-width: 0; word-break: break-all; }
+        .ticket-detail-close-btn {
+            background: rgba(255,255,255,0.15) !important;
+            border: 1px solid rgba(255,255,255,0.2) !important;
+            color: white !important; padding: 6px 14px !important;
+            font-size: 0.75rem !important; border-radius: 8px !important;
+            width: auto !important; margin: 0 !important; flex-shrink: 0;
+        }
+        .ticket-detail-close-btn:hover { background: rgba(255,255,255,0.25) !important; box-shadow: none !important; transform: none !important; }
+        .ticket-detail-header-bottom {
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        }
+        .ticket-detail-header-bottom #td-category { font-size: 0.75rem; opacity: 0.7; }
+        .ticket-detail-body { padding: 20px; overflow-y: auto; }
+
+        /* ===== TICKET CARDS ===== */
+        .ticket-card {
+            background: white; padding: 15px; border-radius: 12px; margin-bottom: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            border: 1px solid var(--border); border-left: 5px solid var(--primary);
+            transition: transform 0.15px;
+        }
+        .ticket-card:hover { transform: translateY(-2px); }
+        .ticket-card.status-open { border-left-color: #2563eb; }
+        .ticket-card.status-working { border-left-color: #f59e0b; }
+        .ticket-card.status-waiting { border-left-color: #ec4899; }
+        .ticket-card.status-closed { border-left-color: #16a34a; }
+
+        /* ===== CHAT MESSAGES ===== */
+        .chat-messages { margin-bottom: 15px; }
+        .chat-msg {
+            padding: 10px 14px; border-radius: 12px; margin-bottom: 8px;
+            max-width: 85%; font-size: 0.82rem; line-height: 1.5;
+        }
+        .chat-msg.admin { background: #eff6ff; border: 1px solid #bfdbfe; margin-left: auto; text-align: right; border-radius: 12px 12px 0 12px; }
+        .chat-msg.student { background: #f8fafc; border: 1px solid var(--border); margin-right: auto; border-radius: 12px 12px 12px 0; }
+        .chat-msg .msg-meta { font-size: 0.65rem; color: #94a3b8; margin-top: 4px; }
+        .chat-msg.admin .msg-meta { text-align: right; }
+
+        /* ===== TIMELINE ===== */
+        .timeline-item { display: flex; gap: 10px; margin-bottom: 8px; align-items: flex-start; }
+        .timeline-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--primary); margin-top: 4px; flex-shrink: 0; }
+        .timeline-text { font-size: 0.75rem; color: var(--grey); }
+
+        /* ===== NOTIFICATION ===== */
+        .notif-dot {
+            display: inline-block; width: 8px; height: 8px; background: #dc2626;
+            border-radius: 50%; margin-left: 5px; vertical-align: middle;
+            animation: pulse-dot 1.5s ease-in-out infinite;
+        }
+        @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:0.6;transform:scale(0.75);} }
+
+        .notif-banner {
+            background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8;
+            padding: 10px 14px; border-radius: 10px; margin-bottom: 10px;
+            font-size: 0.78rem; font-weight: 700; display: flex; align-items: center; gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        /* ===== TICKET SUCCESS ===== */
+        .ticket-success-box {
+            background: #f0fdf4; border: 2px dashed #86efac; border-radius: 16px;
+            padding: 20px; text-align: center; margin-top: 15px;
+        }
+        .ticket-id-display {
+            font-size: 1.3rem; font-weight: 900; color: var(--primary);
+            letter-spacing: 1px; margin: 8px 0;
+            background: var(--primary-light); padding: 8px 16px; border-radius: 8px;
+            display: inline-block;
+        }
+
+        /* ===== STUDENT TICKET TABLE ===== */
+        .stu-ticket-table { width: 100%; border-collapse: collapse; min-width: 500px; font-size: 0.8rem; }
+        .stu-ticket-table th, .stu-ticket-table td { border: 1px solid var(--border); padding: 10px 12px; text-align: left; }
+        .stu-ticket-table th { background: #f8fafc; color: var(--grey); text-transform: uppercase; font-size: 0.65rem; font-weight: 800; }
+
+        /* ===== ADMIN TICKET TABLE ===== */
+        .admin-ticket-table { width: 100%; border-collapse: collapse; min-width: 700px; font-size: 0.8rem; }
+        .admin-ticket-table th, .admin-ticket-table td { border: 1px solid var(--border); padding: 10px 12px; text-align: left; }
+        .admin-ticket-table th { background: #f8fafc; color: var(--grey); text-transform: uppercase; font-size: 0.65rem; font-weight: 800; }
+        .admin-ticket-table tr:hover td { background: #fafbff; }
+
+        .file-upload-area {
+            border: 2px dashed #cbd5e1; border-radius: var(--radius-sm); padding: 18px;
+            text-align: center; cursor: pointer; transition: all 0.2s;
+            background: #f8fafc; color: var(--grey); font-size: 0.8rem;
+        }
+        .file-upload-area:hover { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+        .file-upload-area input[type="file"] { display: none; }
+        .attached-file-preview {
+            display: flex; align-items: center; gap: 8px; background: #f1f5f9;
+            padding: 8px 12px; border-radius: 8px; margin-top: 8px; font-size: 0.75rem;
+        }
+        .attached-file-preview .remove-file {
+            margin-left: auto; color: #dc2626; cursor: pointer; font-size: 1rem;
+            width: auto; padding: 0; background: none; border: none; font-weight: bold;
+            box-shadow: none; transform: none;
+        }
+        .attached-file-preview .remove-file:hover { background: none; box-shadow: none; transform: none; color: #b91c1c; }
+
+        /* ===== FEEDBACK ===== */
+        .feedback-box {
+            background: #fffbeb; border: 1.5px solid #fef3c7; border-radius: 12px;
+            padding: 16px; margin-top: 12px;
+        }
+        .feedback-box .fb-label { font-size: 0.7rem; font-weight: 800; color: #92400e; text-transform: uppercase; margin-bottom: 10px; }
+        .star-rating { display: flex; gap: 6px; margin-bottom: 10px; }
+        .star-btn { font-size: 1.6rem; background: none; border: none; cursor: pointer; padding: 2px; width: auto; margin: 0; line-height: 1; transition: transform 0.15s; box-shadow: none; color: #d1d5db; }
+        .star-btn:hover { transform: scale(1.3); box-shadow: none; background: none; color: #f59e0b; }
+        .star-btn.selected { color: #f59e0b; }
+        .star-btn.active-hover { color: #f59e0b; }
+        .feedback-submitted { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px; text-align: center; font-size: 0.82rem; color: #15803d; font-weight: 700; margin-top: 12px; }
+
+        /* ===== TRANSFER BADGE ===== */
+        .transfer-badge { background: #fdf4ff; border: 1px solid #e9d5ff; border-radius: 10px; padding: 12px; margin-top: 10px; font-size: 0.8rem; color: #7c3aed; font-weight: 700; display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+
+        /* ===== REPLY LOCKED ===== */
+        .reply-locked-msg {
+            background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
+            padding: 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 700;
+            text-align: center; margin-top: 10px;
+        }
+
+        /* ===== MISC BUTTONS ===== */
+        .btn-query-h { background: #0ea5e9; padding: 8px; font-size: 0.7rem; flex: 1; min-width: 60px; color: white; border:none; border-radius:10px; font-weight:800; cursor:pointer; font-family:'Nunito',sans-serif; transition: all 0.2s; }
+        .btn-query-h:hover { background: #0284c7; }
+
+        /* ===== SECTION HEADERS ===== */
+        .section-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 16px;
+        }
+        .section-header h2 { margin: 0; border: none; padding: 0; }
+
+        /* ===== SMALL GRID STATS ===== */
+        .stat-card {
+            background: #fff; border: 1.5px solid var(--border);
+            padding: 15px; border-radius: 12px; text-align: center;
+        }
+        .stat-card label { display: block; color: var(--grey); margin-bottom: 6px; font-size: 0.68rem; }
+        .stat-value { font-size: 1.4rem; font-weight: 900; color: var(--dark); }
+
+        /* ===== ATTENDANCE SECTION ===== */
+        .att-section {
+            background: linear-gradient(135deg, #f0fdf4, #dcfce7);
+            padding: 16px; border-radius: 14px;
+            border: 1.5px solid #86efac; text-align: center; margin-top: 18px; margin-bottom: 18px;
+        }
+
+        /* ===== DUE DATE CARD ===== */
+        .due-card {
+            background: linear-gradient(135deg, #fff1f2, #fee2e2);
+            border: 1.5px solid #fecaca; padding: 15px; border-radius: 12px;
+            margin-bottom: 18px; text-align: center;
+        }
+
+        /* ===== EMPTY STATE ===== */
+        .empty-state {
+            text-align: center; padding: 40px 20px; color: #94a3b8;
+        }
+        .empty-state-icon { font-size: 3rem; margin-bottom: 10px; }
+        .empty-state p { font-size: 0.85rem; margin: 0; }
+
+        @media (max-width: 480px) {
+            .login-body { padding: 22px 20px 26px; }
+            .login-header-band { padding: 24px 20px 22px; }
+            .help-center-body { padding: 18px 16px; }
+            .panel { padding: 18px 15px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ===== PAGE LOADER ===== -->
+<div id="page-loader">
+    <div class="loader-logo">
+        <svg viewBox="0 0 24 24" fill="white" width="32" height="32">
+            <path d="M12 2L1 7l11 5 9-4.09V17h2V7L12 2z"/>
+            <path d="M3.88 10.15L12 13.85l8.12-3.7V17l-8.12 3.7-8.12-3.7v-6.85z"/>
+        </svg>
+    </div>
+    <div class="loader-text">Samarthak</div>
+    <div class="loader-sub">Library Management System</div>
+    <div class="loader-dots">
+        <div class="loader-dot"></div>
+        <div class="loader-dot"></div>
+        <div class="loader-dot"></div>
+    </div>
+</div>
+
+<!-- ===== LOCK SCREEN ===== -->
+<div id="lock-overlay" class="lock-screen">
+    <div class="lock-card">
+        <div class="lock-icon">🔒</div>
+        <div class="lock-msg" id="lock-message-text"></div>
+        <button onclick="logout()" style="background:var(--dark); width:auto; padding: 12px 32px; margin-top:10px;">← Back to Login</button>
+    </div>
+</div>
+
+<!-- ===== MONTH MODAL ===== -->
+<div id="month-modal" class="modal">
+    <div class="modal-content">
+        <h3 style="margin-top:0; font-family:'Sora',sans-serif;">Select Month</h3>
+        <p style="font-size:0.8rem; color:var(--grey);">Select the month for the attendance report.</p>
+        <input type="month" id="report-month-input" style="margin-bottom:15px;">
+        <button onclick="confirmDownloadReport()">Download PDF</button>
+        <button onclick="closeMonthModal()" style="background:var(--grey); margin-top:8px;">Cancel</button>
+    </div>
+</div>
+
+<!-- TICKET DETAIL MODAL -->
+<div id="ticket-detail-modal">
+    <div class="ticket-detail-inner">
+        <div class="ticket-detail-header">
+            <div class="ticket-detail-header-top">
+                <h3 id="td-ticket-id">Ticket #</h3>
+                <button class="ticket-detail-close-btn" onclick="closeTicketDetailModal()">✕ Close</button>
+            </div>
+            <div class="ticket-detail-header-bottom">
+                <div id="td-category"></div>
+                <span id="td-status-badge" class="ticket-badge badge-open">Open</span>
+            </div>
+        </div>
+        <div class="ticket-detail-body" id="ticket-detail-body-content"></div>
+    </div>
+</div>
+
+<!-- ===== HELP CENTER OVERLAY ===== -->
+<div id="help-center-overlay">
+    <div class="help-center-card">
+        <div class="help-center-header">
+            <div style="font-size:2rem; margin-bottom:8px;">🎧</div>
+            <h2>Help & Support Center</h2>
+            <p>Submit a ticket — we'll resolve it quickly</p>
+        </div>
+        <div class="help-center-body">
+            <!-- Step 1 -->
+            <div id="hc-step1" style="display:block;">
+                <div class="hc-steps-wrapper">
+                    <div style="display:flex; align-items:center; margin-bottom:4px;">
+                        <div class="hc-step-dot active">1</div>
+                        <div class="hc-step-line"></div>
+                        <div class="hc-step-dot">2</div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between;">
+                        <div class="hc-step-label">Verify Identity</div>
+                        <div class="hc-step-label">Submit Ticket</div>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>Registration Number</label>
+                    <div class="reg-prefix-group">
+                        <span>REG</span>
+                        <input type="number" id="hc-reg-input" oninput="hideError('err-hc-reg'); if(value.length>10) value=value.slice(0,10)" placeholder="Enter 10 digit number">
+                    </div>
+                    <div class="error-msg" id="err-hc-reg">Please enter your 10-digit registration number</div>
+                </div>
+                <button onclick="hcVerifyReg()" style="background:#4f46e5;">Verify & Continue →</button>
+                <button onclick="closeHelpCenter()" class="btn-secondary" style="margin-top:8px; font-size:0.82rem;">← Back to Login</button>
+            </div>
+
+            <!-- Step 2 -->
+            <div id="hc-step2" style="display:none;">
+                <div class="hc-steps-wrapper">
+                    <div style="display:flex; align-items:center; margin-bottom:4px;">
+                        <div class="hc-step-dot done">✓</div>
+                        <div class="hc-step-line done"></div>
+                        <div class="hc-step-dot active">2</div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between;">
+                        <div class="hc-step-label" style="color:#16a34a;">Verified</div>
+                        <div class="hc-step-label" style="color:var(--primary);">Submit Ticket</div>
+                    </div>
+                </div>
+                <div id="hc-student-info" style="background:#f0fdf4; border:1px solid #bbf7d0; padding:12px; border-radius:10px; margin-bottom:15px; font-size:0.82rem;">
+                    <strong id="hc-verified-name"></strong>
+                    <span style="color:var(--grey); margin-left:8px;" id="hc-verified-reg"></span>
+                </div>
+                <div class="input-group">
+                    <label>Category of Issue</label>
+                    <select id="hc-category" onchange="hideError('err-hc-category')">
+                        <option value="">-- Select Category --</option>
+                        <option value="Fee Issue">Fee Issue</option>
+                        <option value="Dashboard Locked">Dashboard Locked</option>
+                        <option value="Attendance Issue">Attendance Issue</option>
+                        <option value="Seat Issue">Seat Issue</option>
+                        <option value="Technical Problem">Technical Problem</option>
+                        <option value="Wrong Information">Wrong Information</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <div class="error-msg" id="err-hc-category">Please select a category</div>
+                </div>
+                <div class="input-group">
+                    <label>Issue Description</label>
+                    <textarea id="hc-description" rows="4" oninput="hideError('err-hc-desc')" placeholder="Explain your issue here in detail..."></textarea>
+                    <div class="error-msg" id="err-hc-desc">Please describe your issue (minimum 20 characters)</div>
+                </div>
+                <div class="input-group">
+                    <label>Upload Document (Optional)</label>
+                    <div class="file-upload-area" onclick="document.getElementById('hc-file-input').click()">
+                        <div>📎 Click to upload PDF, JPG or PNG</div>
+                        <div style="font-size:0.7rem; margin-top:4px; color:#94a3b8;">Max file size: 5MB</div>
+                        <input type="file" id="hc-file-input" accept=".pdf,.jpg,.jpeg,.png" onchange="handleHcFileSelect(this)">
+                    </div>
+                    <div id="hc-file-preview" style="display:none;" class="attached-file-preview">
+                        <span>📄</span>
+                        <span id="hc-file-name" style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+                        <button class="remove-file" onclick="removeHcFile()">✕</button>
+                    </div>
+                    <div class="error-msg" id="err-hc-file"></div>
+                </div>
+                <button onclick="submitHelpTicket()" style="background:#10b981;">Submit Ticket 📩</button>
+                <button onclick="hcGoBack()" class="btn-secondary" style="margin-top:8px; font-size:0.82rem;">← Back</button>
+            </div>
+
+            <!-- Step 3 -->
+            <div id="hc-step3" style="display:none; text-align:center;">
+                <div style="font-size:3rem; margin-bottom:10px;">✅</div>
+                <h3 style="color:#15803d; margin:0 0 5px; font-family:'Sora',sans-serif;">Request Submitted!</h3>
+                <p style="font-size:0.82rem; color:var(--grey); margin-bottom:15px;">Your ticket has been received. Our team will respond shortly.</p>
+                <div class="ticket-success-box">
+                    <div style="font-size:0.75rem; color:var(--grey); font-weight:700;">YOUR TICKET ID</div>
+                    <div class="ticket-id-display" id="hc-generated-ticketid"></div>
+                    <div style="margin-top:8px;"><span class="ticket-badge badge-open">Status: Open</span></div>
+                </div>
+                <p style="font-size:0.75rem; color:#dc2626; font-weight:700; margin-top:15px; background:#fef2f2; padding:10px; border-radius:8px;">
+                    ⚠️ Please save your Ticket ID for future reference.
+                </p>
+                <button onclick="closeHelpCenter()" style="margin-top:10px;">Back to Login</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== LOGIN SECTION ===== -->
+<div id="login-sec">
+    <div class="login-card">
+        <div class="login-header-band">
+            <div class="login-logo-wrap">
+                <svg width="28" height="28" fill="white" viewBox="0 0 24 24">
+                    <path d="M12 2L1 7l11 5 9-4.09V17h2V7L12 2z"/>
+                    <path d="M3.88 10.15L12 13.85l8.12-3.7V17l-8.12 3.7-8.12-3.7v-6.85z"/>
+                </svg>
+            </div>
+            <h1>Samarthak</h1>
+            <p id="login-type-label">Student Dashboard</p>
+        </div>
+
+        <div class="login-body">
+            <div id="student-form">
+                <div class="input-group">
+                    <label>Registration Number</label>
+                    <div class="reg-prefix-group">
+                        <span>REG</span>
+                        <input type="number" id="stuReg" oninput="hideError('err-stu-reg'); hideLoginErr(); if(value.length>10) value=value.slice(0,10)" placeholder="Enter 10 digits">
+                    </div>
+                    <div class="error-msg" id="err-stu-reg">Please enter 10-digit registration number</div>
+                </div>
+                <div class="input-group">
+                    <label>Mobile Number</label>
+                    <input type="number" id="stuMobile" oninput="hideError('err-stu-mob'); hideLoginErr(); if(value.length>10) value=value.slice(0,10)" placeholder="Enter registered mobile">
+                    <div class="error-msg" id="err-stu-mob">10-digit mobile number is required</div>
+                </div>
+                <button onclick="handleStudentLogin()" style="margin-top:10px; background:#4f46e5;">Access Dashboard →</button>
+                <button class="help-btn-login" onclick="openHelpCenter()">🎧 Help & Support Center</button>
+                <button onclick="toggleLoginType('admin')" class="btn-link">Switch to Admin Dashboard</button>
+            </div>
+
+            <div id="admin-form" style="display:none;">
+                <div class="input-group">
+                    <label>Admin ID</label>
+                    <input type="number" id="adminId" oninput="hideError('err-login-id'); hideLoginErr(); if(value.length>10) value=value.slice(0,10)" placeholder="Enter 10 digit Admin ID">
+                    <div class="error-msg" id="err-login-id">10-digit Admin ID is required</div>
+                </div>
+                <div class="input-group pass-wrapper">
+                    <label>Password</label>
+                    <input type="password" id="adminPass" oninput="hideError('err-login-pass'); hideLoginErr()" placeholder="Enter password">
+                    <span class="toggle-pass" onclick="togglePasswordVisibility('adminPass')">SHOW</span>
+                    <div class="error-msg" id="err-login-pass">Password is required</div>
+                </div>
+                <button onclick="handleLogin()" style="margin-top:10px;">Login to Dashboard →</button>
+                <button onclick="toggleLoginType('student')" class="btn-link">Switch to Student Dashboard</button>
+            </div>
+
+            <div id="login-main-err" style="color:#dc2626; font-size:0.82rem; text-align:center; margin-top:12px; display:none; font-weight:800; background:#fef2f2; padding:10px; border-radius:8px;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== MAIN APP ===== -->
+<div class="container" id="main-app">
+
+    <!-- ADMIN CONFIG -->
+    <div id="owner-sec" class="section active">
+        <div class="panel">
+            <div class="section-header">
+                <h2>System Configuration</h2>
+                <button onclick="logoutAdmin()" style="width:auto; padding:8px 16px; background:#dc2626; margin:0; font-size:0.72rem;">Logout</button>
+            </div>
+            <div class="grid-2-col">
+                <div class="input-group">
+                    <label>Library Name</label>
+                    <input type="text" id="libName" oninput="hideError('err-libName')" placeholder="Enter Full Library Name">
+                    <div class="error-msg" id="err-libName">Library name is required</div>
+                </div>
+                <div class="input-group">
+                    <label>Owner Mobile Number</label>
+                    <input type="tel" id="ownerMobile" oninput="hideError('err-ownerMobile')" maxlength="10" placeholder="Enter Mobile Number">
+                    <div class="error-msg" id="err-ownerMobile">Valid 10-digit mobile number is required</div>
+                </div>
+            </div>
+            <div class="grid-2-col">
+                <div class="input-group">
+                    <label>Full Library Address</label>
+                    <textarea id="ownerAddress" oninput="hideError('err-ownerAddress')" rows="2" placeholder="Street, City, State"></textarea>
+                    <div class="error-msg" id="err-ownerAddress">Library address is required</div>
+                </div>
+                <div class="input-group">
+                    <label>PIN Code</label>
+                    <input type="number" id="ownerPin" oninput="hideError('err-ownerPin'); if(value.length>6) value=value.slice(0,6)" placeholder="6-digit PIN CODE">
+                    <div class="error-msg" id="err-ownerPin">Valid 6-digit PIN CODE is required</div>
+                </div>
+            </div>
+            <div class="grid-2-col">
+                <div class="input-group">
+                    <label>Total Seating Capacity</label>
+                    <input type="number" id="totalSeatsConfig" oninput="hideError('err-totalSeats')" placeholder="e.g. 50">
+                    <div class="error-msg" id="err-totalSeats">Please enter a valid numeric capacity</div>
+                </div>
+                <div class="input-group">
+                    <label>Merchant UPI ID</label>
+                    <input type="text" id="ownerUPI" oninput="hideError('err-ownerUPI')" placeholder="e.g. mobile@upi">
+                    <p class="info-text">All online payments will be settled to this UPI ID.</p>
+                    <div class="error-msg" id="err-ownerUPI">Invalid UPI Format</div>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label>Owner Signature</label>
+                <div class="file-upload-area" onclick="document.getElementById('sigInput').click()">
+                    <div>📎 Click to upload JPG or PNG</div>
+                    <div style="font-size:0.7rem; margin-top:4px; color:#94a3b8;">Max file size: 10MB</div>
+                    <input type="file" id="sigInput" accept="image/*" onclick="this.value=null;" onchange="hideError('err-sig'); initCrop(this, 'sig')">
+                </div>
+                <p class="info-text" style="color:var(--grey); font-weight:700;">Recommended: Please upload a clear signature on a white background or as a PNG file.</p>
+                <div class="error-msg" id="err-sig">Signature is required for receipts</div>
+                <div class="crop-container" id="sig-crop-box">
+                    <img id="sig-crop-image">
+                    <div class="crop-controls">
+                        <button class="apply-crop-btn" onclick="applyCrop('sig')">Crop & Save Signature</button>
+                        <button class="cancel-crop-btn" onclick="cancelCrop('sig')">Cancel</button>
+                    </div>
+                </div>
+                <img id="sig-preview-img" class="preview-img sig-preview" src="" alt="Signature Preview">
+            </div>
+
+            <hr style="border:0; border-top:1px solid #f1f5f9; margin:20px 0;">
+            <h2>Shift Management</h2>
+            <div id="shiftList"></div>
+            <div style="background:#f8fafc; padding:16px; border-radius:12px; margin-top:10px; border:1px solid var(--border);">
+                <input type="hidden" id="editShiftId">
+                <div class="input-group">
+                    <label>Shift Label</label>
+                    <input type="text" id="newShiftName" placeholder="e.g. Morning Shift">
+                </div>
+                <div class="grid-2-col">
+                    <div class="input-group">
+                        <label>Start Time</label>
+                        <input type="time" id="newShiftStart">
+                    </div>
+                    <div class="input-group">
+                        <label>End Time</label>
+                        <input type="time" id="newShiftEnd">
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>Price (INR)</label>
+                    <input type="number" id="newShiftPrice" placeholder="e.g. 1500">
+                </div>
+                <div class="error-msg" id="err-shift-setup" style="margin-bottom:10px;">Please add at least one shift to proceed</div>
+                <button id="addShiftBtn" onclick="addNewShift()" style="background:#4f46e5; margin-top:5px;">+ Add New Shift</button>
+            </div>
+            <button onclick="saveOwnerSettings()" style="background:#10b981; margin-top:22px; font-size:1rem;">Complete Setup</button>
+        </div>
+    </div>
+
+    <!-- BOOKING -->
+    <div id="booking-sec" class="section">
+        <h3 id="displayLibName" style="text-align:center; margin-bottom:15px; color:var(--primary); font-family:'Sora',sans-serif; font-size:1.2rem;">Samarthak</h3>
+        <div class="panel">
+            <div id="student-details-step">
+                <h2 id="formTitle">Student Information</h2>
+                <input type="hidden" id="editId">
+                <div class="grid-2-col">
+                    <div class="input-group">
+                        <label>Applicant Name</label>
+                        <input type="text" id="name" oninput="hideError('err-name')" placeholder="Enter Full Name">
+                        <div class="error-msg" id="err-name">Applicant name is required</div>
+                    </div>
+                    <div class="input-group">
+                        <label>Guardian / Father's Name</label>
+                        <input type="text" id="fname" oninput="hideError('err-fname')" placeholder="Enter Full Name">
+                        <div class="error-msg" id="err-fname">Guardian information is required</div>
+                    </div>
+                </div>
+                <div class="grid-2-col">
+                    <div class="input-group">
+                        <label>Contact Number</label>
+                        <input type="tel" id="mobile" oninput="hideError('err-mobile')" maxlength="10" placeholder="Enter Contact Number">
+                        <div class="error-msg" id="err-mobile">Valid 10-digit contact number is required</div>
+                    </div>
+                    <div class="input-group">
+                        <label>Email Address</label>
+                        <input type="email" id="email" oninput="hideError('err-email')" placeholder="student@example.com">
+                        <div class="error-msg" id="err-email">Valid email format is required</div>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>Date of Birth</label>
+                    <input type="date" id="dob" oninput="hideError('err-dob')">
+                    <div class="error-msg" id="err-dob">Date of Birth is required</div>
+                </div>
+                <div class="input-group">
+                    <label>Student Photograph</label>
+                    <button onclick="openLiveCamera('registration')" style="background:#10b981; margin-bottom:10px;">📷 Open Camera & Capture</button>
+                    <div class="error-msg" id="err-photo">Photograph capture is required</div>
+                    <img id="photo-preview-img" class="preview-img" src="" alt="Preview">
+                </div>
+                <div class="input-group">
+                    <label>Select Shift Plan</label>
+                    <select id="shift" onchange="hideError('err-shift-select'); updateShift()">
+                        <option value="">-- Choose a Shift --</option>
+                    </select>
+                    <div class="error-msg" id="err-shift-select">Please select a shift plan</div>
+                </div>
+                <button onclick="proceedToSeats()" id="proceedBtn" style="background:var(--selected);">Proceed to Seat Selection →</button>
+            </div>
+
+            <div id="seat-selection-step" style="display:none;">
+                <h2>Seat Allocation</h2>
+                <div class="price-tag" id="priceDisplay">Payable: ₹0</div>
+                <div class="input-group">
+                    <label>Payment Mode</label>
+                    <select id="payMethod" onchange="toggleQR('main')">
+                        <option value="Cash">Cash at Counter</option>
+                        <option value="Online">Online UPI Payment</option>
+                    </select>
+                </div>
+                <div id="onlineDetailsArea" style="display:none; background:#f8fafc; padding:15px; border-radius:10px; border:1px solid var(--border); margin-bottom:15px;">
+                    <div class="input-group">
+                        <label>Payment App</label>
+                        <select id="payApp" onchange="checkOtherApp('main')">
+                            <option value="PhonePe">PhonePe</option>
+                            <option value="Google Pay">Google Pay</option>
+                            <option value="Paytm">Paytm</option>
+                            <option value="Supermoney">Supermoney</option>
+                            <option value="Navi">Navi</option>
+                            <option value="BHIM">BHIM</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="input-group" id="otherAppNameArea" style="display:none;">
+                        <label>Enter App Name</label>
+                        <input type="text" id="otherAppName" oninput="hideError('err-otherApp')" placeholder="Specify App Name">
+                        <div class="error-msg" id="err-otherApp">App name is required</div>
+                    </div>
+                    <div class="input-group">
+                        <label>Transaction ID (Last 4-12 digits)</label>
+                        <input type="text" id="txnId" oninput="hideError('err-txnId')" placeholder="Enter Transaction ID">
+                        <div class="error-msg" id="err-txnId">Valid Transaction ID is required</div>
+                    </div>
+                </div>
+                <div id="qrArea" class="qr-section">
+                    <img id="qrImg" src="" alt="QR">
+                    <p id="displayUPI" style="font-size:0.75rem; color:var(--primary); margin-top:8px; font-weight:800;"></p>
+                </div>
+                <div class="input-group">
+                    <label>Assigned Seat</label>
+                    <input type="text" id="seatDisplay" readonly inputmode="none" onfocus="this.blur()" placeholder="Pick a green seat below">
+                    <div class="error-msg" id="err-seat">Please select a seat from the grid</div>
+                </div>
+                <button id="mainBtn" onclick="validateAndBook()">Confirm Registration</button>
+                <button onclick="backToDetails()" style="background:#94a3b8; margin-top:10px;">← Back to Details</button>
+            </div>
+            <button id="cancelEditBtn" onclick="resetForm()" style="display:none; background:#dc2626; margin-top:10px;">✕ Cancel Modification</button>
+        </div>
+
+        <div class="panel" id="gridPanel" style="display:none;">
+            <h2>Real-time Seat Availability</h2>
+            <div style="display:flex; gap:12px; margin-bottom:12px; flex-wrap:wrap;">
+                <span style="display:flex; align-items:center; gap:6px; font-size:0.75rem; font-weight:700;"><span style="width:16px; height:16px; background:var(--available); border-radius:4px; display:inline-block;"></span> Available</span>
+                <span style="display:flex; align-items:center; gap:6px; font-size:0.75rem; font-weight:700;"><span style="width:16px; height:16px; background:#fca5a5; border-radius:4px; display:inline-block;"></span> Booked</span>
+                <span style="display:flex; align-items:center; gap:6px; font-size:0.75rem; font-weight:700;"><span style="width:16px; height:16px; background:var(--selected); border-radius:4px; display:inline-block;"></span> Selected</span>
+            </div>
+            <div class="seat-grid" id="seatGrid"></div>
+        </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div id="history-sec" class="section">
+        <div class="panel" style="background:transparent; border:none; box-shadow:none; padding:8px 0;">
+            <div class="search-container">
+                <input type="text" id="searchInput" onkeyup="renderHistory()" placeholder="🔍 Search by Name, Reg No or Mobile...">
+                <div class="filter-tabs">
+                    <div class="filter-tab active" onclick="setHistoryFilter('all', this)">All</div>
+                    <div class="filter-tab" onclick="setHistoryFilter('paid', this)">Paid</div>
+                    <div class="filter-tab" onclick="setHistoryFilter('pending', this)">Pending</div>
+                    <div class="filter-tab" onclick="setHistoryFilter('attendance', this)">Attendance</div>
+                </div>
+            </div>
+        </div>
+        <h2 id="history-title" style="padding:8px 4px; font-size:0.78rem;">Registered Records</h2>
+        <div id="historyBody"></div>
+
+        <div id="fee-panel" class="panel" style="display:none; margin-top:20px; border-top:5px solid #6366f1; border-radius:20px;">
+            <div class="section-header" style="margin-bottom:15px;">
+                <h2 style="margin:0; border:none; padding:0; font-size:0.85rem;">💰 Fees Deposit Centre</h2>
+                <button onclick="document.getElementById('fee-panel').style.display='none'" style="width:auto; padding:8px 16px; background:#dc2626; margin:0; font-size:0.72rem;">Close</button>
+            </div>
+            <p id="fee-student-name" style="font-weight:800; color:var(--primary); margin-bottom:15px; background:var(--primary-light); padding:10px 14px; border-radius:10px; text-align:center; font-size:0.9rem;"></p>
+
+            <div style="background:#f8fafc; padding:16px; border-radius:12px; border:1px solid var(--border); margin-bottom:20px;">
+                <label style="color:var(--dark); font-weight:800; font-size:0.8rem; margin-bottom:10px; display:block;">New Deposit Entry</label>
+                <input type="hidden" id="editFeeLogIndex">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+                    <div class="input-group" style="margin:0;">
+                        <label>Month</label>
+                        <input type="month" id="feeMonth">
+                    </div>
+                    <div class="input-group" style="margin:0;">
+                        <label>Amount (₹)</label>
+                        <input type="number" id="feeAmount" readonly placeholder="Amount" style="background:#e2e8f0; cursor:not-allowed;">
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>Payment Mode</label>
+                    <select id="feePayMode" onchange="toggleQR('fee')">
+                        <option value="Cash">Cash</option>
+                        <option value="Online">Online</option>
+                    </select>
+                </div>
+                <div id="feeOnlineDetails" style="display:none; margin-top:10px;">
+                    <div class="grid-2-col">
+                        <div class="input-group">
+                            <label>Payment App</label>
+                            <select id="feePayApp" onchange="checkOtherApp('fee')">
+                                <option value="PhonePe">PhonePe</option>
+                                <option value="Google Pay">Google Pay</option>
+                                <option value="Paytm">Paytm</option>
+                                <option value="Supermoney">Supermoney</option>
+                                <option value="Navi">Navi</option>
+                                <option value="BHIM">BHIM</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="input-group" id="feeOtherAppNameArea" style="display:none;">
+                            <label>App Name</label>
+                            <input type="text" id="feeOtherAppName" oninput="hideError('err-feeOtherApp')" placeholder="Specify App">
+                            <div class="error-msg" id="err-feeOtherApp">App name is required</div>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Transaction ID</label>
+                        <input type="text" id="feeTxnId" oninput="hideError('err-feeTxnId')" placeholder="Enter Transaction ID">
+                        <div class="error-msg" id="err-feeTxnId">Valid Transaction ID is required</div>
+                    </div>
+                    <div id="feeQrArea" class="qr-section">
+                        <img id="feeQrImg" src="" alt="QR">
+                        <p id="feeDisplayUPI" style="font-size:0.75rem; color:var(--primary); margin-top:8px; font-weight:800;"></p>
+                    </div>
+                </div>
+                <button id="btnFeeSubmit" onclick="saveNewMonthlyFee()" style="margin-top:10px; background:#10b981;">Deposit Fee</button>
+                <button id="btnFeeCancel" onclick="resetFeeForm()" style="display:none; margin-top:8px; background:#dc2626;">Cancel Modification</button>
+            </div>
+
+            <div class="fee-history-wrapper">
+                <table class="fee-history-table">
+                    <thead><tr>
+                        <th>Month</th><th>Entry Date</th><th>Amount</th>
+                        <th>Mode/App</th><th>Txn ID</th><th>Actions</th>
+                    </tr></thead>
+                    <tbody id="feeLogsBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADMIN QUERIES -->
+    <div id="queries-sec" class="section">
+        <div class="panel">
+            <div class="section-header">
+                <h2 style="margin:0; border:none; padding:0;">Student Queries</h2>
+                <div id="admin-new-ticket-notif" style="display:none;" class="notif-dot"></div>
+            </div>
+            <div class="search-container" style="margin-bottom:15px;">
+                <input type="text" id="admin-ticket-search" onkeyup="renderAdminTickets()" placeholder="🔍 Search by Ticket ID, Name, Reg No...">
+                <div class="filter-tabs" style="margin-top:8px;">
+                    <div class="filter-tab active" onclick="setAdminTicketFilter('all', this)">All</div>
+                    <div class="filter-tab" onclick="setAdminTicketFilter('Open', this)">Open</div>
+                    <div class="filter-tab" onclick="setAdminTicketFilter('Working', this)">Working</div>
+                    <div class="filter-tab" onclick="setAdminTicketFilter('Waiting for Student Reply', this)">Waiting</div>
+                    <div class="filter-tab" onclick="setAdminTicketFilter('Closed', this)">Closed</div>
+                </div>
+            </div>
+            <div class="fee-history-wrapper">
+                <table class="admin-ticket-table">
+                    <thead><tr>
+                        <th>Ticket ID</th><th>Student Name</th><th>Reg No.</th>
+                        <th>Category</th><th>Status</th><th>Last Reply</th><th>Date</th><th>Action</th>
+                    </tr></thead>
+                    <tbody id="admin-ticket-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- STUDENT DASHBOARD -->
+    <div id="student-dash-sec" class="section">
+        <div class="panel">
+            <div class="section-header">
+                <h2>My Student Profile</h2>
+                <button onclick="logout()" style="width:auto; padding:8px 16px; background:#dc2626; margin:0; font-size:0.72rem;">Logout</button>
+            </div>
+
+            <div id="lock-warning-msg" style="display:none; background:#fff7ed; border:1px solid #ffedd5; color:#9a3412; padding:12px; border-radius:12px; margin-bottom:15px; font-size:0.8rem; font-weight:800; text-align:center;"></div>
+            <div id="fee-upcoming-alert"></div>
+            <div id="stu-ticket-notif-area"></div>
+
+            <div id="stu-profile-content">
+                <img id="stu-display-photo" src="" style="width:80px; height:80px; border-radius:14px; object-fit:cover; border:3px solid #fff; box-shadow:0 4px 12px rgba(37,99,235,0.2);">
+                <div>
+                    <h3 id="stu-display-name" style="margin:0 0 4px; color:var(--primary); font-family:'Sora',sans-serif; font-size:1.1rem;"></h3>
+                    <p id="stu-display-reg" style="margin:3px 0; font-size:0.72rem; font-weight:800; color:var(--grey);"></p>
+                    <p id="stu-display-mobile" style="margin:2px 0; font-size:0.75rem; color:var(--dark);"></p>
+                    <p id="stu-display-email" style="margin:2px 0; font-size:0.72rem; color:var(--grey); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></p>
+                </div>
+            </div>
+
+            <div class="att-section">
+                <h3 style="margin:0 0 10px; font-size:0.85rem; color:#15803d; font-weight:800;">📅 DAILY ATTENDANCE</h3>
+                <button id="btn-attendance" onclick="openLiveCamera('attendance')" style="background:#16a34a;">📷 Mark My Attendance (Live Photo)</button>
+                <div id="attendance-status" style="margin-top:10px; font-size:0.8rem; font-weight:800;"></div>
+            </div>
+
+            <div class="grid-2-col" style="margin-bottom:18px;">
+                <div class="stat-card">
+                    <label>ASSIGNED SEAT</label>
+                    <div class="stat-value" id="stu-display-seat"></div>
+                </div>
+                <div class="stat-card">
+                    <label>SHIFT PLAN</label>
+                    <div id="stu-display-shift" style="font-size:0.95rem; font-weight:800; color:var(--dark); margin-top:6px; word-break:break-word;"></div>
+                </div>
+            </div>
+
+            <div class="due-card">
+                <label style="color:#dc2626; font-weight:800; font-size:0.7rem;">NEXT FEE DUE DATE</label>
+                <div id="stu-display-due" style="font-size:1.3rem; font-weight:900; color:#b91c1c; margin-top:4px;"></div>
+                <p style="font-size:0.7rem; color:var(--grey); margin-top:6px; margin-bottom:0;">Registration Date: <strong id="stu-display-regdate"></strong></p>
+            </div>
+
+            <h2>Fee Payment History</h2>
+            <div class="fee-history-wrapper">
+                <table class="fee-history-table">
+                    <thead><tr><th>Month</th><th>Amount</th><th>Mode</th><th>Txn ID</th><th>Receipt</th></tr></thead>
+                    <tbody id="stu-fee-tbody"></tbody>
+                </table>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:22px; margin-bottom:10px;">
+                <h2 style="margin:0;">Attendance History</h2>
+                <button onclick="openReportModal(loggedInStudent)" style="width:auto; padding:8px 16px; background:var(--primary); margin:0; font-size:0.72rem;">Download Report</button>
+            </div>
+            <div class="fee-history-wrapper">
+                <table class="fee-history-table">
+                    <thead><tr><th>Date</th><th>Time</th><th>Status</th></tr></thead>
+                    <tbody id="stu-attendance-tbody"></tbody>
+                </table>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:22px; margin-bottom:10px;">
+                <h2 style="margin:0;">My Support Tickets</h2>
+                <button onclick="switchStudentToQueries()" style="width:auto; padding:8px 16px; background:#0ea5e9; margin:0; font-size:0.72rem;">+ New Ticket</button>
+            </div>
+            <div class="fee-history-wrapper">
+                <table class="stu-ticket-table">
+                    <thead><tr><th>Ticket ID</th><th>Category</th><th>Last Update</th><th>Status</th><th>View</th></tr></thead>
+                    <tbody id="stu-ticket-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- STUDENT QUERIES -->
+    <div id="stu-queries-sec" class="section">
+        <div class="panel">
+            <div class="section-header">
+                <h2 style="margin:0; border:none; padding:0;">Help & Support</h2>
+                <button onclick="goBackToStudentProfile()" style="width:auto; padding:8px 16px; background:var(--grey); margin:0; font-size:0.72rem;">← Back</button>
+            </div>
+            <div id="stu-queries-notif-area" style="margin-bottom:15px;"></div>
+
+            <div style="background:#f8fafc; border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:20px;">
+                <h3 style="margin:0 0 15px; font-size:0.95rem; color:var(--dark); font-family:'Sora',sans-serif;">🎫 Create New Ticket</h3>
+                <div class="input-group">
+                    <label>Category of Issue</label>
+                    <select id="stu-ticket-category" onchange="hideError('err-stu-ticket-cat')">
+                        <option value="">-- Select Category --</option>
+                        <option value="Fee Issue">Fee Issue</option>
+                        <option value="Dashboard Locked">Dashboard Locked</option>
+                        <option value="Attendance Issue">Attendance Issue</option>
+                        <option value="Seat Issue">Seat Issue</option>
+                        <option value="Technical Problem">Technical Problem</option>
+                        <option value="Wrong Information">Wrong Information</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <div class="error-msg" id="err-stu-ticket-cat">Please select a category</div>
+                </div>
+                <div class="input-group">
+                    <label>Issue Description</label>
+                    <textarea id="stu-ticket-desc" rows="4" oninput="hideError('err-stu-ticket-desc')" placeholder="Explain your issue in detail..."></textarea>
+                    <div class="error-msg" id="err-stu-ticket-desc">Please describe your issue (minimum 20 characters)</div>
+                </div>
+                <div class="input-group">
+                    <label>Upload Document (Optional)</label>
+                    <div class="file-upload-area" onclick="document.getElementById('stu-ticket-file-input').click()">
+                        <div>📎 Click to upload PDF, JPG or PNG</div>
+                        <div style="font-size:0.7rem; margin-top:4px; color:#94a3b8;">Max file size: 5MB</div>
+                        <input type="file" id="stu-ticket-file-input" accept=".pdf,.jpg,.jpeg,.png" onchange="handleStuTicketFile(this)">
+                    </div>
+                    <div id="stu-ticket-file-preview" style="display:none;" class="attached-file-preview">
+                        <span>📄</span>
+                        <span id="stu-ticket-file-name" style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+                        <button class="remove-file" onclick="removeStuTicketFile()">✕</button>
+                    </div>
+                    <div class="error-msg" id="err-stu-ticket-file"></div>
+                </div>
+                <button onclick="submitStudentTicket()" style="background:#10b981;">Submit Ticket 📩</button>
+            </div>
+
+            <h3 style="font-size:0.9rem; margin-bottom:12px; color:var(--dark);">📋 My Previous Tickets</h3>
+            <div id="stu-my-tickets-list"></div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ===== BOTTOM NAVS ===== -->
+<div class="bottom-nav" id="admin-bottom-nav" style="display:none;">
+    <div class="nav-item active" onclick="switchTab('owner-sec', this)">⚙️ Admin</div>
+    <div class="nav-item" onclick="switchTab('booking-sec', this)">📝 Students</div>
+    <div class="nav-item" onclick="switchTab('history-sec', this)">📋 History</div>
+    <div class="nav-item" onclick="switchTab('queries-sec', this); renderAdminTickets();" id="admin-queries-nav">💬 Queries</div>
+</div>
+
+<div class="bottom-nav" id="student-bottom-nav" style="display:none;">
+    <div class="nav-item active" id="stu-profile-nav-btn" onclick="switchStudentTab('student-dash-sec', this)">🏠 My Profile</div>
+    <div class="nav-item" onclick="switchStudentTab('stu-queries-sec', this); renderStudentTickets();" id="stu-queries-nav-btn">💬 Queries</div>
+</div>
+
+<!-- ===== CAMERA ===== -->
+<div id="cam-overlay" class="camera-overlay">
+    <div class="camera-wrap">
+        <video id="live-video" autoplay muted playsinline></video>
+    </div>
+    <div id="cam-status" class="cam-status">Initializing Human Detection...</div>
+    <div class="cam-btns">
+        <button id="capture-btn" style="background:#10b981; display:none; flex:1;" onclick="captureFinalPhoto()">📷 Capture Photo</button>
+        <button style="background:#dc2626; flex:1;" onclick="closeLiveCamera()">✕ Close</button>
+    </div>
+</div>
+
+<!-- ===== ZOOM ===== -->
+<div id="zoom-overlay" class="zoom-overlay" onclick="this.style.display='none'">
+    <img id="zoomed-img" src="" alt="Zoomed Photo">
+</div>
+
+<script>
+    const accounts = [["1020304050","Admin@786"],["9876543210","Login@Secure"]];
+    let config = { libName:"", totalSeats:0, upi:"", mobile:"", address:"", pin:"", shifts:[], signature:null };
+    let db = {}; let students = []; let selectedSeat = null; let photoData = null; let sigData = null;
+    let cropper = null; let currentFeeStudentId = null; let loggedInStudent = null;
+    let historyFilter = 'all'; let attendances = []; let currentCamTask = "";
+    let isModelsLoaded = false; let currentReportStudent = null; let loginAttempts = {};
+    let tickets = []; let hcVerifiedStudent = null; let hcFileData = null; let stuTicketFileData = null;
+    let currentAdminTicketFilter = 'all'; let adminReplyFileData = null; let stuReplyFileData = null;
+    let selectedStarRating = 0;
+
+    function saveToLocal() {
+        const payload = { config, db, students, attendances, loginAttempts, tickets };
+        localStorage.setItem('Samarthak_DB', JSON.stringify(payload));
+    }
+
+    function loadFromLocal() {
+        const raw = localStorage.getItem('Samarthak_DB');
+        if (raw) {
+            try {
+                const data = JSON.parse(raw);
+                config = data.config || config; db = data.db || db;
+                students = data.students || students; attendances = data.attendances || [];
+                loginAttempts = data.loginAttempts || {}; tickets = data.tickets || [];
+                if (config.libName) {
+                    document.getElementById('displayLibName').innerText = config.libName;
+                    document.getElementById('displayUPI').innerText = "Pay to: " + config.upi;
+                    document.getElementById('feeDisplayUPI').innerText = "Pay to: " + config.upi;
+                    document.getElementById('libName').value = config.libName;
+                    document.getElementById('totalSeatsConfig').value = config.totalSeats;
+                    document.getElementById('ownerUPI').value = config.upi;
+                    document.getElementById('ownerMobile').value = config.mobile;
+                    document.getElementById('ownerAddress').value = config.address;
+                    document.getElementById('ownerPin').value = config.pin;
+                    if (config.signature) { sigData = config.signature; const p = document.getElementById('sig-preview-img'); p.src = sigData; p.style.display = 'block'; }
+                    const dropdown = document.getElementById('shift');
+                    dropdown.innerHTML = '<option value="">-- Choose a Shift --</option>';
+                    config.shifts.forEach(s => { const t = s.start && s.end ? ` (${s.start}-${s.end})` : ""; dropdown.add(new Option(`${s.name}${t} (₹${s.price})`, s.id)); });
+                    renderShiftList();
+                }
+            } catch(e) { console.warn('Load error', e); }
+        }
+        setTimeout(() => { document.getElementById('page-loader').classList.add('hide'); }, 800);
+    }
+
+    async function loadModels() {
+        if (isModelsLoaded) return;
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
+        await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+        isModelsLoaded = true;
+    }
+
+    async function openLiveCamera(task) {
+        currentCamTask = task;
+        document.getElementById('cam-overlay').style.display = 'flex';
+        document.getElementById('capture-btn').style.display = 'none';
+        document.getElementById('cam-status').innerText = "Loading AI Models...";
+        try {
+            await loadModels();
+            const video = document.getElementById('live-video');
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+            video.srcObject = stream;
+            detectHuman();
+        } catch(e) {
+            alert("Camera access denied or not available."); closeLiveCamera();
+        }
+    }
+
+    async function detectHuman() {
+        const video = document.getElementById('live-video');
+        const status = document.getElementById('cam-status');
+        const btn = document.getElementById('capture-btn');
+        const interval = setInterval(async () => {
+            if (!video.srcObject) { clearInterval(interval); return; }
+            const detections = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions());
+            if (detections) {
+                status.innerText = "Face Detected! Ready to capture.";
+                status.style.background = "rgba(22,163,74,0.9)"; btn.style.display = "block";
+            } else {
+                status.innerText = "Scanning... Position your face clearly.";
+                status.style.background = "rgba(37,99,235,0.85)"; btn.style.display = "none";
+            }
+        }, 1000);
+    }
+
+    function captureFinalPhoto() {
+        const video = document.getElementById('live-video');
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.translate(canvas.width, 0); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0);
+        const data = canvas.toDataURL('image/jpeg', 0.7);
+        if (currentCamTask === 'registration') {
+            photoData = data; const p = document.getElementById('photo-preview-img');
+            p.src = data; p.style.display = 'block'; hideError('err-photo');
+        } else if (currentCamTask === 'attendance') { saveAttendance(data); }
+        closeLiveCamera();
+    }
+
+    function saveAttendance(img) {
+        const todayStr = new Date().toISOString().split('T')[0];
+        const already = attendances.find(a => a.regNo === loggedInStudent.regNo && a.date.startsWith(todayStr));
+        if (already) { alert("Attendance already marked for today!"); return; }
+        attendances.push({ regNo: loggedInStudent.regNo, name: loggedInStudent.name, date: new Date().toISOString(), photo: img });
+        saveToLocal(); renderStudentDashboard(); alert("Attendance Marked Successfully!");
+    }
+
+    function closeLiveCamera() {
+        const video = document.getElementById('live-video');
+        if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; }
+        document.getElementById('cam-overlay').style.display = 'none';
+    }
+
+    window.onload = loadFromLocal;
+
+    function hideError(id) { const el = document.getElementById(id); if(el) el.style.display = 'none'; }
+
+    function hideLoginErr() {
+        const el = document.getElementById('login-main-err');
+        if (el) { el.style.display = 'none'; el.innerText = ''; }
+    }
+
+    function setHistoryFilter(type, el) {
+        historyFilter = type;
+        document.querySelectorAll('#history-sec .filter-tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('history-title').innerText = type === 'attendance' ? "Daily Student Attendance Records" : "Registered Records";
+        // FIX: Close fee panel when switching to attendance tab
+        document.getElementById('fee-panel').style.display = 'none';
+        renderHistory();
+    }
+
+    function toggleLoginType(type) {
+        const errDiv = document.getElementById('login-main-err');
+        errDiv.style.display = 'none'; errDiv.innerText = '';
+        if (type === 'student') {
+            document.getElementById('admin-form').style.display = 'none';
+            document.getElementById('student-form').style.display = 'block';
+            document.getElementById('login-type-label').innerText = "Student Dashboard";
+        } else {
+            document.getElementById('admin-form').style.display = 'block';
+            document.getElementById('student-form').style.display = 'none';
+            document.getElementById('login-type-label').innerText = "Admin Dashboard";
+        }
+    }
+
+    function formatAppDate(dateStr) {
+        if (!dateStr) return "";
+        const d = new Date(dateStr);
+        return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+    }
+
+    function formatAppTime(dateStr) {
+        if (!dateStr) return "";
+        return new Date(dateStr).toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+    }
+
+    function getFullMonthName(monthYearStr) {
+        if (!monthYearStr) return "";
+        const [year, month] = monthYearStr.split('-');
+        return new Date(year, month-1).toLocaleString('en-IN', { month:'long', year:'numeric' });
+    }
+
+    function togglePasswordVisibility(id) {
+        const input = document.getElementById(id), toggle = input.nextElementSibling;
+        input.type = input.type === "password" ? "text" : "password";
+        toggle.innerText = input.type === "password" ? "SHOW" : "HIDE";
+    }
+
+    function handleLogin() {
+        const id = document.getElementById('adminId').value;
+        const pass = document.getElementById('adminPass').value;
+        const errDiv = document.getElementById('login-main-err');
+        document.querySelectorAll('.error-msg').forEach(e => e.style.display = 'none');
+        if (id.length !== 10) { document.getElementById('err-login-id').style.display = 'block'; return; }
+        if (!pass) { document.getElementById('err-login-pass').style.display = 'block'; return; }
+
+        if (loginAttempts[id] && loginAttempts[id].lockUntil) {
+            const now = Date.now();
+            if (now < loginAttempts[id].lockUntil) {
+                const timeLeft = Math.ceil((loginAttempts[id].lockUntil - now) / (1000*60*60));
+                errDiv.style.display = 'block';
+                errDiv.innerText = `🔒 Account Blocked! Try again after ${timeLeft} hour(s).`;
+                return;
+            } else { delete loginAttempts[id]; }
+        }
+
+        const validAdmin = accounts.find(acc => acc[0] === id);
+        if (validAdmin && validAdmin[1] === pass) {
+            if (loginAttempts[id]) delete loginAttempts[id];
+            saveToLocal();
+            document.getElementById('login-sec').style.display = 'none';
+            document.getElementById('main-app').style.display = 'block';
+            document.getElementById('admin-bottom-nav').style.display = 'flex';
+            document.getElementById('student-bottom-nav').style.display = 'none';
+            switchTab('owner-sec', document.querySelector('#admin-bottom-nav .nav-item'));
+            updateAdminTicketNotif();
+        } else {
+            errDiv.style.display = 'block'; errDiv.innerText = "Invalid Credentials";
+            if (validAdmin) {
+                if (!loginAttempts[id]) loginAttempts[id] = { count: 0 };
+                loginAttempts[id].count++;
+                if (loginAttempts[id].count >= 3) {
+                    loginAttempts[id].lockUntil = Date.now() + (24*60*60*1000);
+                    errDiv.innerText = "🔒 Account Locked for 24 hours due to 3 failed attempts!";
+                }
+            }
+            saveToLocal();
+        }
+    }
+
+    function handleStudentLogin() {
+        const regSuffix = document.getElementById('stuReg').value;
+        const mobile = document.getElementById('stuMobile').value;
+        const fullReg = "REG" + regSuffix;
+        const errDiv = document.getElementById('login-main-err');
+        if (regSuffix.length !== 10) { document.getElementById('err-stu-reg').style.display = 'block'; return; }
+        if (mobile.length !== 10) { document.getElementById('err-stu-mob').style.display = 'block'; return; }
+
+        const found = students.find(s => s.regNo === fullReg && s.mobile === mobile);
+        if (found) {
+            loggedInStudent = found;
+            const now = new Date();
+            let dueDate = new Date(found.date);
+            if (found.feeHistory && found.feeHistory.length > 0) {
+                const lastFee = [...found.feeHistory].sort((a,b) => new Date(b.month)-new Date(a.month))[0];
+                dueDate = new Date(lastFee.month + "-01");
+                dueDate.setMonth(dueDate.getMonth()+1);
+                dueDate.setDate(new Date(found.date).getDate());
+            } else { dueDate.setDate(dueDate.getDate()+30); }
+
+            const diffDays = Math.floor((now - dueDate) / (1000*60*60*24));
+            if (diffDays >= 5) {
+                document.getElementById('lock-overlay').style.display = 'flex';
+                document.getElementById('lock-message-text').innerHTML = `Dear Student,\n\nYour student dashboard has been locked because your fees have not been submitted. Kindly clear your pending dues at the earliest to regain access.\n\n<span class="lock-due">Your Due Date was: ${formatAppDate(dueDate)}</span>\n\nThank you.`;
+                return;
+            }
+            document.getElementById('login-sec').style.display = 'none';
+            document.getElementById('main-app').style.display = 'block';
+            document.getElementById('admin-bottom-nav').style.display = 'none';
+            document.getElementById('student-bottom-nav').style.display = 'flex';
+            renderStudentDashboard();
+            switchTab('student-dash-sec');
+            setStudentNavActive('stu-profile-nav-btn');
+            updateStudentTabNotif();
+        } else {
+            errDiv.style.display = 'block'; errDiv.innerText = "Invalid Credentials";
+        }
+    }
+
+    function setStudentNavActive(navId) {
+        document.querySelectorAll('#student-bottom-nav .nav-item').forEach(n => n.classList.remove('active'));
+        const target = document.getElementById(navId);
+        if (target) target.classList.add('active');
+    }
+
+    function goBackToStudentProfile() {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.getElementById('student-dash-sec').classList.add('active');
+        setStudentNavActive('stu-profile-nav-btn');
+    }
+
+    function renderStudentDashboard() {
+        const s = loggedInStudent;
+        document.getElementById('stu-display-photo').src = s.photo || '';
+        document.getElementById('stu-display-name').innerText = s.name;
+        document.getElementById('stu-display-reg').innerText = "REGISTRATION: " + s.regNo;
+        document.getElementById('stu-display-mobile').innerText = "📱 " + s.mobile;
+        document.getElementById('stu-display-email').innerText = "✉ " + s.email;
+        document.getElementById('stu-display-seat').innerText = "No. " + s.seat;
+        document.getElementById('stu-display-shift').innerText = s.shiftName;
+        document.getElementById('stu-display-regdate').innerText = formatAppDate(s.date);
+
+        const todayStr = new Date().toISOString().split('T')[0];
+        const done = attendances.find(a => a.regNo === s.regNo && a.date.startsWith(todayStr));
+        const btnAtt = document.getElementById('btn-attendance');
+        const statusAtt = document.getElementById('attendance-status');
+
+        let dueDate = new Date(s.date);
+        if (s.feeHistory && s.feeHistory.length > 0) {
+            const lastFee = [...s.feeHistory].sort((a,b) => new Date(b.month)-new Date(a.month))[0];
+            dueDate = new Date(lastFee.month + "-01");
+            dueDate.setMonth(dueDate.getMonth()+1);
+            dueDate.setDate(new Date(s.date).getDate());
+        } else { dueDate.setDate(dueDate.getDate()+30); }
+        document.getElementById('stu-display-due').innerText = formatAppDate(dueDate);
+
+        const now = new Date();
+        const diffUpcoming = Math.ceil((dueDate - now) / (1000*60*60*24));
+        const upcomingAlert = document.getElementById('fee-upcoming-alert');
+        if (diffUpcoming <= 5 && diffUpcoming > 0) {
+            upcomingAlert.style.display = "block";
+            upcomingAlert.innerText = `🔔 Alert: Your fee is due soon! Please pay within ${diffUpcoming} day(s) (Due: ${formatAppDate(dueDate)}).`;
+        } else { upcomingAlert.style.display = "none"; }
+
+        const warnArea = document.getElementById('lock-warning-msg');
+        if (now > dueDate) {
+            const diffDays = Math.floor((now - dueDate) / (1000*60*60*24));
+            const daysLeft = 5 - diffDays;
+            if (daysLeft > 0) {
+                warnArea.style.display = "block";
+                warnArea.innerText = `⚠ Warning: Your fee is overdue. You have ${daysLeft} day(s) left before your account gets locked!`;
+            } else { warnArea.style.display = "none"; }
+        } else { warnArea.style.display = "none"; }
+
+        const currentTimeStr = now.getHours().toString().padStart(2,'0') + ":" + now.getMinutes().toString().padStart(2,'0');
+        const currentShiftObj = config.shifts.find(sh => sh.id === s.shift);
+        const isShiftStarted = currentShiftObj && currentShiftObj.start && currentTimeStr >= currentShiftObj.start;
+        const isShiftOver = currentShiftObj && currentShiftObj.end && currentTimeStr > currentShiftObj.end;
+        const isFeePending = now > dueDate;
+
+        if (isFeePending) {
+            btnAtt.disabled = true; btnAtt.style.background = "#94a3b8"; btnAtt.innerText = "Fees Due — Attendance Locked";
+            statusAtt.innerHTML = `<span style="color:#dc2626">⚠ Please pay your fees to mark attendance.</span>`;
+        } else if (done) {
+            btnAtt.disabled = true; btnAtt.style.background = "#94a3b8"; btnAtt.innerText = "Today's Attendance Marked";
+            statusAtt.innerHTML = `<span style="color:#16a34a">Marked at ${formatAppTime(done.date)}</span>`;
+        } else if (isShiftOver) {
+            btnAtt.disabled = true; btnAtt.style.background = "#dc2626"; btnAtt.innerText = "Shift Ended — Attendance Closed";
+            statusAtt.innerHTML = `<span style="color:#dc2626">⚠ ABSENT (Shift is over)</span>`;
+        } else if (!isShiftStarted) {
+            btnAtt.disabled = true; btnAtt.style.background = "#94a3b8";
+            const shiftStartDisplay = currentShiftObj && currentShiftObj.start ? currentShiftObj.start : "";
+            btnAtt.innerText = `Shift not started yet`;
+            statusAtt.innerHTML = `<span style="color:#d97706">⏳ Attendance available after shift starts (${shiftStartDisplay})</span>`;
+        } else {
+            btnAtt.disabled = false; btnAtt.style.background = "#16a34a"; btnAtt.innerText = "📷 Mark My Attendance (Live Photo)";
+            statusAtt.innerHTML = "";
+        }
+
+        const tbody = document.getElementById('stu-fee-tbody');
+        tbody.innerHTML = '';
+        if (s.feeHistory) {
+            s.feeHistory.forEach((f, idx) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${getFullMonthName(f.month)}</td><td>₹${f.amount}</td><td>${f.mode}</td><td style="font-size:0.75rem;">${f.txnId}</td>
+                                <td><button class="btn-dl-h" onclick="downloadSpecificMonthStudent(${idx})">PDF</button></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+        if (!s.feeHistory || s.feeHistory.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No fee records yet.</td></tr>';
+        }
+
+        const attBody = document.getElementById('stu-attendance-tbody');
+        attBody.innerHTML = '';
+        const myAtts = attendances.filter(a => a.regNo === s.regNo).reverse();
+        myAtts.forEach(a => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${formatAppDate(a.date)}</td><td>${formatAppTime(a.date)}</td><td><span style="color:#16a34a; font-weight:800;">PRESENT</span></td>`;
+            attBody.appendChild(tr);
+        });
+        if (!done && isShiftOver) {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${formatAppDate(now)}</td><td>--:--</td><td><span style="color:#dc2626; font-weight:800;">ABSENT</span></td>`;
+            attBody.prepend(tr);
+        }
+        if (attBody.innerHTML === '') {
+            attBody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#94a3b8;">No attendance records yet.</td></tr>';
+        }
+
+        renderStudentTicketHistory();
+        renderStudentTicketNotifications();
+    }
+
+    function openReportModal(student) {
+        currentReportStudent = student;
+        document.getElementById('report-month-input').value = new Date().toISOString().slice(0,7);
+        document.getElementById('month-modal').style.display = 'flex';
+    }
+
+    function closeMonthModal() {
+        document.getElementById('month-modal').style.display = 'none'; currentReportStudent = null;
+    }
+
+    function confirmDownloadReport() {
+        const m = document.getElementById('report-month-input').value;
+        if (!m) { alert("Please select a month!"); return; }
+        downloadAttendanceReport(currentReportStudent, m); closeMonthModal();
+    }
+
+    // ===== FIX 1: Attendance Report PDF — remove top address, footer shows full address =====
+    function downloadAttendanceReport(student, monthYear) {
+        if (!student || !monthYear) return;
+        const { jsPDF } = window.jspdf; const doc = new jsPDF();
+        const pageW = 210; const pageH = 297;
+
+        function trunc(str, max) { str = String(str||""); return str.length > max ? str.slice(0,max-1)+"…" : str; }
+
+        const [year, month] = monthYear.split('-').map(Number);
+        const lastDay = new Date(year, month, 0).getDate();
+        const today = new Date(); const cy = today.getFullYear(), cm = today.getMonth()+1, cd = today.getDate();
+        const regDate = new Date(student.date); regDate.setHours(0,0,0,0);
+
+        let rows = [];
+        let presentCount = 0; let absentCount = 0;
+        for (let day = 1; day <= lastDay; day++) {
+            const dateObj = new Date(year, month-1, day);
+            const dateStr = `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+            const displayDate = `${String(day).padStart(2,'0')}/${String(month).padStart(2,'0')}/${year}`;
+            const dayFull = dateObj.toLocaleString('en-IN', { weekday: 'long' });
+            if (dateObj < regDate) continue;
+            if (year > cy || (year===cy && month>cm) || (year===cy && month===cm && day>cd)) continue;
+            const record = attendances.find(a => a.regNo === student.regNo && a.date.startsWith(dateStr));
+            if (record) {
+                rows.push([displayDate, dayFull, formatAppTime(record.date), "PRESENT"]);
+                presentCount++;
+            } else {
+                const shiftObj = config.shifts.find(s => s.id === student.shift);
+                const nowTime = today.getHours().toString().padStart(2,'0') + ":" + today.getMinutes().toString().padStart(2,'0');
+                if (year===cy && month===cm && day===cd) { if (shiftObj && shiftObj.end && nowTime <= shiftObj.end) continue; }
+                rows.push([displayDate, dayFull, "--:--", "ABSENT"]);
+                absentCount++;
+            }
+        }
+        const totalDays = presentCount + absentCount;
+        const attendancePct = totalDays > 0 ? Math.round((presentCount / totalDays) * 100) : 0;
+        const nowDt = new Date();
+        const generatedStr = `${formatAppDate(nowDt.toISOString())}  ${formatAppTime(nowDt.toISOString())}`;
+
+        // ── HEADER BAND — only library name + report title, NO address line ──
+        doc.setFillColor(37, 99, 235);
+        doc.rect(0, 0, pageW, 38, 'F');
+        doc.setFillColor(29, 78, 216);
+        doc.rect(0, 34, pageW, 4, 'F');
+
+        // Library name — large
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(22); doc.setTextColor(255, 255, 255);
+        doc.text(trunc(config.libName.toUpperCase(), 40), pageW / 2, 16, { align: "center" });
+
+        // Report title only (no address in header)
+        doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(255, 255, 255);
+        doc.text("MONTHLY ATTENDANCE REPORT", pageW / 2, 28, { align: "center" });
+
+        // ── STUDENT INFO STRIP ──
+        doc.setFillColor(239, 246, 255);
+        doc.rect(0, 38, pageW, 18, 'F');
+
+        doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(15, 23, 42);
+        doc.text(trunc(student.name.toUpperCase(), 30), 14, 47);
+        doc.setFontSize(8.5); doc.setFont("helvetica", "normal"); doc.setTextColor(71, 85, 105);
+        doc.text(`Reg: ${student.regNo}  |  Seat: ${student.seat}  |  Shift: ${trunc(student.shiftName,22)}`, 14, 53);
+
+        doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(37, 99, 235);
+        doc.text(`Month: ${getFullMonthName(monthYear)}`, pageW - 14, 47, { align: "right" });
+        doc.setFontSize(8.5); doc.setFont("helvetica", "normal"); doc.setTextColor(71, 85, 105);
+        doc.text(`Generated: ${generatedStr}`, pageW - 14, 53, { align: "right" });
+
+        // ── SUMMARY STAT BOXES ──
+        const statY = 62;
+        const boxes = [
+            { label: "TOTAL DAYS",    val: String(totalDays),       color: [37,99,235]  },
+            { label: "PRESENT",       val: String(presentCount),    color: [22,163,74]  },
+            { label: "ABSENT",        val: String(absentCount),     color: [220,38,38]  },
+            { label: "ATTENDANCE %",  val: attendancePct + "%",     color: attendancePct >= 75 ? [22,163,74] : [220,38,38] }
+        ];
+        const bW = (pageW - 28 - 9) / 4;
+        boxes.forEach((b, i) => {
+            const bX = 14 + i * (bW + 3);
+            doc.setFillColor(...b.color);
+            doc.roundedRect(bX, statY, bW, 22, 2, 2, 'F');
+            doc.setFontSize(15); doc.setFont("helvetica", "bold"); doc.setTextColor(255,255,255);
+            doc.text(b.val, bX + bW/2, statY + 12, { align: "center" });
+            doc.setFontSize(7); doc.setFont("helvetica", "normal"); doc.setTextColor(219,234,254);
+            doc.text(b.label, bX + bW/2, statY + 19, { align: "center" });
+        });
+
+        // ── TABLE ──
+        if (rows.length === 0) {
+            doc.setFontSize(11); doc.setTextColor(148,163,184);
+            doc.text("No attendance records found for this period.", pageW/2, 102, { align:"center" });
+        } else {
+            doc.autoTable({
+                startY: statY + 28,
+                head: [['Date', 'Day', 'Check-in Time', 'Status']],
+                body: rows,
+                headStyles: {
+                    fillColor: [37, 99, 235], textColor: 255,
+                    fontStyle: 'bold', fontSize: 9,
+                    halign: 'center', cellPadding: 4
+                },
+                bodyStyles: { fontSize: 9, halign: 'center', cellPadding: 3.5 },
+                columnStyles: {
+                    0: { cellWidth: 32, halign: 'center' },
+                    1: { cellWidth: 40, halign: 'left'   },
+                    2: { cellWidth: 36, halign: 'center' },
+                    3: { cellWidth: 36, halign: 'center' }
+                },
+                alternateRowStyles: { fillColor: [248, 250, 252] },
+                didParseCell: function(hookData) {
+                    if (hookData.section === 'body' && hookData.column.index === 3) {
+                        if (hookData.cell.raw === 'PRESENT') {
+                            hookData.cell.styles.textColor = [22, 163, 74];
+                            hookData.cell.styles.fontStyle = 'bold';
+                        } else {
+                            hookData.cell.styles.textColor = [220, 38, 38];
+                            hookData.cell.styles.fontStyle = 'bold';
+                        }
+                    }
+                },
+                margin: { left: 14, right: 14 },
+                tableWidth: pageW - 28
+            });
+        }
+
+        // ── FOOTER — full address: library name | address | pin code | mobile ──
+        const fY = pageH - 18;
+        doc.setFillColor(37, 99, 235);
+        doc.rect(0, fY, pageW, 18, 'F');
+        doc.setFontSize(8); doc.setFont("helvetica", "normal"); doc.setTextColor(255, 255, 255);
+        doc.text("This is a computer-generated report. For queries, contact the library administration.", pageW/2, fY + 6, { align:"center" });
+        doc.setFontSize(9); doc.setFont("helvetica", "bold"); doc.setTextColor(219, 234, 254);
+        const footerAddr = `${trunc(config.libName,20)}  |  ${config.address}  |  PIN: ${config.pin}  |  ${config.mobile}`;
+        doc.text(trunc(footerAddr, 90), pageW/2, fY + 13, { align:"center" });
+
+        doc.save(`${student.name}_Attendance_${monthYear}.pdf`);
+    }
+
+    function renderAdminAttendance() {
+        if (historyFilter !== 'attendance') return;
+        const body = document.getElementById('historyBody');
+        body.innerHTML = `<div class="fee-history-wrapper">
+            <table class="fee-history-table">
+                <thead><tr><th>Student</th><th>Reg No</th><th>Date & Time</th><th>Photo</th><th>Report</th></tr></thead>
+                <tbody id="admin-attendance-tbody-inner"></tbody>
+            </table></div>`;
+        const tbody = document.getElementById('admin-attendance-tbody-inner');
+        const todayStr = new Date().toISOString().split('T')[0];
+        const now = new Date();
+        const currentTimeStr = now.getHours().toString().padStart(2,'0') + ":" + now.getMinutes().toString().padStart(2,'0');
+        attendances.slice().reverse().forEach(a => {
+            const stu = students.find(s => s.regNo === a.regNo);
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${a.name}</td><td>${a.regNo}</td><td>${formatAppDate(a.date)} ${formatAppTime(a.date)}</td>
+            <td><img src="${a.photo}" onclick="zoomPhoto('${a.photo}')" style="width:40px;height:40px;border-radius:6px;object-fit:cover;cursor:zoom-in;"></td>
+            <td><button class="btn-dl-h" onclick='openReportModal(${JSON.stringify(stu)})'>PDF</button></td>`;
+            tbody.appendChild(tr);
+        });
+        students.forEach(s => {
+            const done = attendances.find(a => a.regNo === s.regNo && a.date.startsWith(todayStr));
+            const sh = config.shifts.find(sh => sh.id === s.shift);
+            if (!done && sh && sh.end && currentTimeStr > sh.end) {
+                const tr = document.createElement('tr'); tr.style.background = "#fff1f1";
+                tr.innerHTML = `<td>${s.name}</td><td>${s.regNo}</td><td>${formatAppDate(now)} <span style="color:#dc2626;font-weight:800;">(ABSENT)</span></td>
+                <td style="color:#dc2626;font-size:0.7rem;font-weight:800;">SHIFT EXPIRED</td>
+                <td><button class="btn-dl-h" onclick='openReportModal(${JSON.stringify(s)})'>PDF</button></td>`;
+                tbody.appendChild(tr);
+            }
+        });
+        if (!tbody.innerHTML) tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:20px;">No attendance records found.</td></tr>';
+    }
+
+    function zoomPhoto(src) {
+        document.getElementById('zoomed-img').src = src;
+        document.getElementById('zoom-overlay').style.display = 'flex';
+    }
+
+    function downloadSpecificMonthStudent(idx) { generatePDF(loggedInStudent, idx); }
+
+    function logout() {
+        loggedInStudent = null;
+        document.getElementById('lock-overlay').style.display = 'none';
+        document.getElementById('main-app').style.display = 'none';
+        document.getElementById('login-sec').style.display = 'flex';
+        document.getElementById('stuReg').value = ''; document.getElementById('stuMobile').value = '';
+        document.getElementById('admin-bottom-nav').style.display = 'none';
+        document.getElementById('student-bottom-nav').style.display = 'none';
+        document.getElementById('login-main-err').style.display = 'none';
+        toggleLoginType('student');
+    }
+
+    function logoutAdmin() {
+        document.getElementById('main-app').style.display = 'none';
+        document.getElementById('login-sec').style.display = 'flex';
+        document.getElementById('adminId').value = ''; document.getElementById('adminPass').value = '';
+        document.getElementById('admin-bottom-nav').style.display = 'none';
+        document.getElementById('student-bottom-nav').style.display = 'none';
+        document.getElementById('login-main-err').style.display = 'none';
+        toggleLoginType('student');
+    }
+
+    function initCrop(input, type) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                if (cropper) cropper.destroy();
+                const box = document.getElementById(`${type}-crop-box`);
+                const img = document.getElementById(`${type}-crop-image`);
+                img.src = e.target.result; box.style.display = 'flex';
+                document.getElementById(`${type}-preview-img`).style.display = 'none';
+                cropper = new Cropper(img, { aspectRatio: type === 'sig' ? 5/2 : 1, viewMode: 1 });
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function applyCrop(type) {
+        if (!cropper) return;
+        const canvas = type === 'photo' ? cropper.getCroppedCanvas({width:300,height:300}) : cropper.getCroppedCanvas({width:750,height:300});
+        const finalData = canvas.toDataURL();
+        if (type === 'photo') photoData = finalData; else sigData = finalData;
+        const p = document.getElementById(`${type}-preview-img`); p.src = finalData; p.style.display = 'block';
+        document.getElementById(`${type}-crop-box`).style.display = 'none';
+        cropper.destroy(); cropper = null;
+    }
+
+    function cancelCrop(type) {
+        if (cropper) cropper.destroy(); cropper = null;
+        document.getElementById(`${type}-crop-box`).style.display = 'none';
+        document.getElementById(`${type}Input`).value = '';
+        document.getElementById(`${type}-preview-img`).style.display = 'none';
+        if (type === 'photo') photoData = null; else sigData = null;
+    }
+
+    function renderShiftList() {
+        const list = document.getElementById('shiftList');
+        list.innerHTML = config.shifts.length ? '' : '<p style="font-size:0.82rem; color:#94a3b8; text-align:center; padding:10px 0;">No shifts added yet. Add your first shift below.</p>';
+        config.shifts.forEach((s, idx) => {
+            const div = document.createElement('div'); div.className = 'shift-item';
+            div.innerHTML = `<div><strong style="font-size:0.9rem;">${s.name}</strong><br><small style="color:var(--grey);">${s.start} - ${s.end} &nbsp;|&nbsp; ₹${s.price}/month</small></div>
+                <div class="shift-controls">
+                    <button class="btn-edit-s" onclick="editShift('${s.id}')">Edit</button>
+                    <button class="btn-del-s" onclick="removeShift(${idx})">Remove</button>
+                </div>`;
+            list.appendChild(div);
+        });
+    }
+
+    function editShift(sid) {
+        const s = config.shifts.find(x => x.id === sid);
+        if (s) {
+            document.getElementById('editShiftId').value = s.id;
+            document.getElementById('newShiftName').value = s.name;
+            document.getElementById('newShiftStart').value = s.start;
+            document.getElementById('newShiftEnd').value = s.end;
+            document.getElementById('newShiftPrice').value = s.price;
+            document.getElementById('addShiftBtn').innerText = "Update Shift";
+        }
+    }
+
+    function addNewShift() {
+        const name = document.getElementById('newShiftName').value.trim();
+        const start = document.getElementById('newShiftStart').value;
+        const end = document.getElementById('newShiftEnd').value;
+        const price = document.getElementById('newShiftPrice').value;
+        const editId = document.getElementById('editShiftId').value;
+        if (!name || !price || !start || !end) { alert("Please fill all shift details!"); return; }
+        if (editId) {
+            const idx = config.shifts.findIndex(x => x.id === editId);
+            config.shifts[idx] = { ...config.shifts[idx], name, start, end, price: parseInt(price) };
+            document.getElementById('editShiftId').value = '';
+            document.getElementById('addShiftBtn').innerText = "+ Add New Shift";
+        } else {
+            const newId = 's' + Date.now();
+            config.shifts.push({ id: newId, name, start, end, price: parseInt(price) });
+            db[newId] = [];
+        }
+        document.getElementById('newShiftName').value = '';
+        document.getElementById('newShiftStart').value = '';
+        document.getElementById('newShiftEnd').value = '';
+        document.getElementById('newShiftPrice').value = '';
+        hideError('err-shift-setup');
+        renderShiftList(); saveToLocal();
+    }
+
+    function removeShift(idx) { config.shifts.splice(idx, 1); renderShiftList(); saveToLocal(); }
+
+    function saveOwnerSettings() {
+        document.querySelectorAll('.error-msg').forEach(e => e.style.display = 'none');
+        const name = document.getElementById('libName').value.trim();
+        const seats = document.getElementById('totalSeatsConfig').value;
+        const upi = document.getElementById('ownerUPI').value.trim();
+        const mobile = document.getElementById('ownerMobile').value.trim();
+        const addr = document.getElementById('ownerAddress').value.trim();
+        const pin = document.getElementById('ownerPin').value.trim();
+        let err = false;
+        if (!name) { document.getElementById('err-libName').style.display='block'; err=true; }
+        if (!/^\d{10}$/.test(mobile)) { document.getElementById('err-ownerMobile').style.display='block'; err=true; }
+        if (!seats || seats <= 0) { document.getElementById('err-totalSeats').style.display='block'; err=true; }
+        if (!/^[\w.-]+@[\w.-]+$/.test(upi)) { document.getElementById('err-ownerUPI').style.display='block'; err=true; }
+        if (!addr) { document.getElementById('err-ownerAddress').style.display='block'; err=true; }
+        if (!/^\d{6}$/.test(pin)) { document.getElementById('err-ownerPin').style.display='block'; err=true; }
+        if (!sigData) { document.getElementById('err-sig').style.display='block'; err=true; }
+        if (config.shifts.length === 0) { document.getElementById('err-shift-setup').style.display='block'; err=true; }
+        if (err) return;
+        config = { ...config, libName:name, totalSeats:parseInt(seats), upi, mobile, address:addr, pin, signature:sigData };
+        document.getElementById('displayLibName').innerText = config.libName;
+        document.getElementById('displayUPI').innerText = "Pay to: " + config.upi;
+        document.getElementById('feeDisplayUPI').innerText = "Pay to: " + config.upi;
+        const dropdown = document.getElementById('shift');
+        dropdown.innerHTML = '<option value="">-- Choose a Shift --</option>';
+        config.shifts.forEach(s => { if (!db[s.id]) db[s.id] = []; const t = s.start && s.end ? ` (${s.start}-${s.end})` : ""; dropdown.add(new Option(`${s.name}${t} (₹${s.price})`, s.id)); });
+        saveToLocal(); alert("System Configured Successfully!");
+        switchTab('booking-sec', document.querySelectorAll('#admin-bottom-nav .nav-item')[1]);
+    }
+
+    function proceedToSeats() {
+        document.querySelectorAll('.error-msg').forEach(e => e.style.display = 'none');
+        let err = false;
+        if (!document.getElementById('name').value.trim()) { document.getElementById('err-name').style.display='block'; err=true; }
+        if (!document.getElementById('fname').value.trim()) { document.getElementById('err-fname').style.display='block'; err=true; }
+        if (!/^\d{10}$/.test(document.getElementById('mobile').value)) { document.getElementById('err-mobile').style.display='block'; err=true; }
+        if (!/^\S+@\S+\.\S+$/.test(document.getElementById('email').value)) { document.getElementById('err-email').style.display='block'; err=true; }
+        if (!document.getElementById('dob').value) { document.getElementById('err-dob').style.display='block'; err=true; }
+        if (!photoData) { document.getElementById('err-photo').style.display='block'; err=true; }
+        if (!document.getElementById('shift').value) { document.getElementById('err-shift-select').style.display='block'; err=true; }
+        if (err) return;
+        document.getElementById('student-details-step').style.display = 'none';
+        document.getElementById('seat-selection-step').style.display = 'block';
+        document.getElementById('gridPanel').style.display = 'block';
+        initGrid();
+    }
+
+    function backToDetails() {
+        document.getElementById('student-details-step').style.display = 'block';
+        document.getElementById('seat-selection-step').style.display = 'none';
+        document.getElementById('gridPanel').style.display = 'none';
+    }
+
+    function initGrid() {
+        const grid = document.getElementById('seatGrid'); grid.innerHTML = '';
+        const sid = document.getElementById('shift').value;
+        const editId = document.getElementById('editId').value;
+        if (!sid) return;
+        const selectedShiftObj = config.shifts.find(x => x.id === sid);
+        for (let i = 1; i <= config.totalSeats; i++) {
+            const seat = document.createElement('div'); seat.className = 'seat';
+            const booked = students.some(s => {
+                if (s.id === editId) return false;
+                if (s.seat !== i) return false;
+                const other = config.shifts.find(sh => sh.id === s.shift);
+                if (!other) return false;
+                return (selectedShiftObj.start < other.end && selectedShiftObj.end > other.start);
+            });
+            if (booked) { seat.classList.add('booked'); seat.innerText = 'X'; }
+            else {
+                seat.innerText = i;
+                seat.onclick = () => {
+                    document.querySelectorAll('.seat').forEach(s => s.classList.remove('selected'));
+                    seat.classList.add('selected'); selectedSeat = i;
+                    document.getElementById('seatDisplay').value = "Seat No: " + i;
+                    hideError('err-seat');
+                };
+            }
+            if (selectedSeat === i && !booked) seat.classList.add('selected');
+            grid.appendChild(seat);
+        }
+    }
+
+    function checkOtherApp(type) {
+        if (type === 'main') {
+            const val = document.getElementById('payApp').value;
+            document.getElementById('otherAppNameArea').style.display = val === 'Other' ? 'block' : 'none';
+        } else {
+            const val = document.getElementById('feePayApp').value;
+            document.getElementById('feeOtherAppNameArea').style.display = val === 'Other' ? 'block' : 'none';
+        }
+    }
+
+    function toggleQR(type) {
+        if (type === 'main') {
+            const method = document.getElementById('payMethod').value;
+            const qrArea = document.getElementById('qrArea');
+            const onlineArea = document.getElementById('onlineDetailsArea');
+            const sid = document.getElementById('shift').value;
+            if (method === "Online") {
+                onlineArea.style.display = 'block';
+                if (config.upi && sid) {
+                    const s = config.shifts.find(x => x.id === sid);
+                    const link = `upi://pay?pa=${config.upi}&pn=${config.libName}&am=${s.price}&cu=INR`;
+                    document.getElementById('qrImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(link)}`;
+                    qrArea.style.display = 'block';
+                }
+            } else { qrArea.style.display = 'none'; onlineArea.style.display = 'none'; }
+        } else {
+            const method = document.getElementById('feePayMode').value;
+            const onlineArea = document.getElementById('feeOnlineDetails');
+            const qrArea = document.getElementById('feeQrArea');
+            const amount = document.getElementById('feeAmount').value;
+            if (method === "Online") {
+                onlineArea.style.display = 'block';
+                if (config.upi && parseInt(amount) > 0) {
+                    const link = `upi://pay?pa=${config.upi}&pn=${config.libName}&am=${amount}&cu=INR`;
+                    document.getElementById('feeQrImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(link)}`;
+                    qrArea.style.display = 'block';
+                } else { qrArea.style.display = 'none'; }
+            } else { onlineArea.style.display = 'none'; qrArea.style.display = 'none'; }
+        }
+    }
+
+    function validateAndBook() {
+        document.querySelectorAll('.error-msg').forEach(e => e.style.display = 'none');
+        let err = false;
+        if (!selectedSeat) { document.getElementById('err-seat').style.display = 'block'; err = true; }
+        const sid = document.getElementById('shift').value;
+        const editId = document.getElementById('editId').value;
+        const selectedShiftObj = config.shifts.find(x => x.id === sid);
+        const conflict = students.some(s => {
+            if (s.id === editId) return false; if (s.seat !== selectedSeat) return false;
+            const other = config.shifts.find(sh => sh.id === s.shift); if (!other) return false;
+            return (selectedShiftObj.start < other.end && selectedShiftObj.end > other.start);
+        });
+        if (conflict) { alert("This seat is already taken for overlapping shift times."); return; }
+        const method = document.getElementById('payMethod').value;
+        let pApp = document.getElementById('payApp').value, tId = document.getElementById('txnId').value.trim();
+        if (method === "Online") {
+            if (pApp === "Other") { pApp = document.getElementById('otherAppName').value.trim(); if (!pApp) { document.getElementById('err-otherApp').style.display='block'; err=true; } }
+            if (!tId) { document.getElementById('err-txnId').style.display='block'; err=true; }
+        }
+        if (err) return;
+        const sInfo = config.shifts.find(x => x.id === sid);
+        let existingFeeHistory = [], originalDate = new Date().toISOString();
+        let regNo = 'REG' + Math.floor(1000000000 + Math.random() * 9000000000).toString().slice(0,10);
+        let finalMode = method, finalApp = method==="Online" ? pApp : "N/A", finalTxn = method==="Online" ? tId : "N/A";
+        if (editId) {
+            const old = students.find(x => x.id === editId);
+            if (old) { existingFeeHistory = old.feeHistory || []; originalDate = old.date; regNo = old.regNo; finalMode = old.mode; finalApp = old.payApp; finalTxn = old.txnId; }
+        } else {
+            const currentMonth = new Date().toISOString().slice(0,7);
+            existingFeeHistory = [{ month:currentMonth, entryDate:new Date().toISOString(), amount:sInfo.price, mode:method, payApp:method==="Online"?pApp:"Cash", txnId:method==="Online"?tId:"N/A", status:"PAID", seatAtTime:selectedSeat, shiftAtTime:sInfo.name }];
+        }
+        const data = { id:editId||regNo, regNo, date:originalDate, name:document.getElementById('name').value, fname:document.getElementById('fname').value, mobile:document.getElementById('mobile').value, email:document.getElementById('email').value, dob:document.getElementById('dob').value, shift:sid, shiftName:sInfo.name, mode:finalMode, payApp:finalApp, txnId:finalTxn, seat:selectedSeat, amount:sInfo.price, photo:photoData, feeHistory:existingFeeHistory };
+        if (editId) { const old = students.find(x => x.id === editId); db[old.shift] = db[old.shift].filter(n => n !== old.seat); students = students.filter(x => x.id !== editId); }
+        db[sid].push(selectedSeat); students.push(data); saveToLocal();
+        alert("Record Saved Successfully!"); resetForm();
+    }
+
+    // ===== FIX 2 & 3: Fee Receipt PDF — no top address, correct photo, app+txnId on one line, full footer address =====
+    function generatePDF(data, feeEntryIndex = -1) {
+        const { jsPDF } = window.jspdf; const doc = new jsPDF();
+        const pageW = 210; const pageH = 297;
+
+        let d = new Date(data.date);
+        let currentApp = data.payApp, currentTxn = data.txnId, currentMode = data.mode;
+        let currentAmount = data.amount, currentSeat = data.seat, currentShift = data.shiftName;
+        let paymentMonth = getFullMonthName(new Date(data.date).toISOString().slice(0,7));
+        if (feeEntryIndex !== -1 && data.feeHistory && data.feeHistory[feeEntryIndex]) {
+            const sf = data.feeHistory[feeEntryIndex];
+            d = new Date(sf.month+"-01"); d.setMonth(d.getMonth()+1); d.setDate(new Date(data.date).getDate());
+            currentApp = sf.payApp; currentTxn = sf.txnId; currentMode = sf.mode;
+            currentAmount = sf.amount; paymentMonth = getFullMonthName(sf.month);
+            if (sf.seatAtTime) currentSeat = sf.seatAtTime;
+            if (sf.shiftAtTime) currentShift = sf.shiftAtTime;
+        } else if (data.feeHistory && data.feeHistory.length > 0) {
+            const ff = data.feeHistory[0];
+            d = new Date(ff.month+"-01"); d.setMonth(d.getMonth()+1); d.setDate(new Date(data.date).getDate());
+            currentApp = ff.payApp; currentTxn = ff.txnId; currentMode = ff.mode;
+            currentAmount = ff.amount; paymentMonth = getFullMonthName(ff.month);
+            if (ff.seatAtTime) currentSeat = ff.seatAtTime;
+            if (ff.shiftAtTime) currentShift = ff.shiftAtTime;
+        } else { d.setDate(d.getDate()+30); }
+        const dueDateStr = formatAppDate(d);
+        const nowDt = new Date();
+        const receiptDateTime = formatAppDate(nowDt.toISOString()) + "  " + formatAppTime(nowDt.toISOString());
+
+        function trunc(str, max) { str = String(str||"—"); return str.length > max ? str.slice(0,max-1)+"…" : str; }
+
+        // ── HEADER BAND — only library name + receipt title, NO address line ──
+        doc.setFillColor(37, 99, 235);
+        doc.rect(0, 0, pageW, 38, 'F');
+        doc.setFillColor(29, 78, 216);
+        doc.rect(0, 34, pageW, 4, 'F');
+
+        // Library name — large (20pt)
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(20); doc.setTextColor(255, 255, 255);
+        doc.text(trunc(config.libName.toUpperCase(), 40), pageW / 2, 16, { align: "center" });
+
+        // Receipt label only (no address)
+        doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(255, 255, 255);
+        doc.text("OFFICIAL FEE RECEIPT", pageW / 2, 28, { align: "center" });
+
+        // ── META STRIP ──
+        doc.setFillColor(239, 246, 255);
+        doc.rect(0, 38, pageW, 13, 'F');
+        doc.setFontSize(8.5); doc.setFont("helvetica", "normal"); doc.setTextColor(71, 85, 105);
+        doc.text(`Reg No: ${data.regNo}`, 14, 46);
+        doc.text(`Receipt Date: ${receiptDateTime}`, pageW / 2, 46, { align: "center" });
+        doc.text(`Month: ${paymentMonth}`, pageW - 14, 46, { align: "right" });
+
+        // ── PHOTO (right side) — FIX 3: correct size and position ──
+        const photoSize = 34;
+        const photoX = pageW - 14 - photoSize;
+        const photoY = 56;
+        if (data.photo) {
+            try {
+                // Draw border box first
+                doc.setDrawColor(203, 213, 225); doc.setLineWidth(0.5);
+                doc.roundedRect(photoX - 1, photoY - 1, photoSize + 2, photoSize + 2, 2, 2, 'S');
+                // Add image with proper format detection
+                const imgData = data.photo;
+                const imgFormat = imgData.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+                doc.addImage(imgData, imgFormat, photoX, photoY, photoSize, photoSize);
+            } catch(e) {
+                // If image fails, draw a placeholder box
+                doc.setFillColor(241, 245, 249);
+                doc.rect(photoX, photoY, photoSize, photoSize, 'F');
+                doc.setFontSize(7); doc.setTextColor(148,163,184);
+                doc.text("Photo", photoX + photoSize/2, photoY + photoSize/2, { align:"center" });
+            }
+        }
+
+        // ── STUDENT INFO BOX ──
+        const boxX = 14;
+        const boxW = pageW - 14 - photoSize - 8 - 14;
+        const boxY = 56;
+        const rowH = 7.2;
+        const infoRows = [
+            ["Name",            trunc(data.name, 28)],
+            ["Guardian",        trunc(data.fname, 28)],
+            ["Mobile",          data.mobile],
+            ["Date of Birth",   formatAppDate(data.dob)],
+            ["Email",           trunc(data.email || "—", 30)]
+        ];
+        const infoBoxH = 10 + infoRows.length * rowH + 2;
+
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.4);
+        doc.roundedRect(boxX, boxY, boxW, infoBoxH, 3, 3, 'FD');
+
+        doc.setFontSize(7.5); doc.setFont("helvetica", "bold"); doc.setTextColor(100, 116, 139);
+        doc.text("STUDENT DETAILS", boxX + 4, boxY + 6.5);
+        doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.3);
+        doc.line(boxX + 4, boxY + 8, boxX + boxW - 4, boxY + 8);
+
+        doc.setFontSize(9);
+        infoRows.forEach((row, i) => {
+            const ry = boxY + 14 + i * rowH;
+            doc.setFont("helvetica", "bold"); doc.setTextColor(71, 85, 105);
+            doc.text(row[0] + ":", boxX + 4, ry);
+            doc.setFont("helvetica", "normal"); doc.setTextColor(15, 23, 42);
+            doc.text(row[1], boxX + 38, ry);
+        });
+
+        // ── BOOKING INFO BOX ──
+        const bookRows = [
+            ["Seat Number",       String(currentSeat)],
+            ["Shift Plan",        trunc(currentShift, 26)],
+            ["Registration Date", formatAppDate(data.date)]
+        ];
+        const bY = boxY + infoBoxH + 4;
+        const bookBoxH = 10 + bookRows.length * rowH + 2;
+
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.4);
+        doc.roundedRect(boxX, bY, boxW, bookBoxH, 3, 3, 'FD');
+
+        doc.setFontSize(7.5); doc.setFont("helvetica", "bold"); doc.setTextColor(100, 116, 139);
+        doc.text("BOOKING DETAILS", boxX + 4, bY + 6.5);
+        doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.3);
+        doc.line(boxX + 4, bY + 8, boxX + boxW - 4, bY + 8);
+
+        doc.setFontSize(9);
+        bookRows.forEach((row, i) => {
+            const ry = bY + 14 + i * rowH;
+            doc.setFont("helvetica", "bold"); doc.setTextColor(71, 85, 105);
+            doc.text(row[0] + ":", boxX + 4, ry);
+            doc.setFont("helvetica", "normal"); doc.setTextColor(15, 23, 42);
+            doc.text(row[1], boxX + 38, ry);
+        });
+
+        // ── PAYMENT BOX — FIX 2: App & Transaction ID on same line ──
+        const payBoxW = pageW - 28;
+        const pY = bY + bookBoxH + 4;
+        const payOnline = currentMode === "Online";
+        const payBoxH = payOnline ? 26 : 18;
+
+        doc.setFillColor(37, 99, 235);
+        doc.roundedRect(boxX, pY, payBoxW, payBoxH, 3, 3, 'F');
+
+        doc.setFontSize(7.5); doc.setFont("helvetica", "bold"); doc.setTextColor(219, 234, 254);
+        doc.text("PAYMENT DETAILS", boxX + 4, pY + 6);
+
+        doc.setFontSize(9.5); doc.setFont("helvetica", "bold"); doc.setTextColor(255, 255, 255);
+        // Amount + Mode on first line
+        doc.text(`Amount Paid: INR ${currentAmount}   |   Mode: ${currentMode}`, boxX + 4, pY + 13);
+
+        if (payOnline) {
+            // FIX 2: App and Transaction ID on SAME line
+            doc.setFontSize(8.5); doc.setFont("helvetica", "normal"); doc.setTextColor(219, 234, 254);
+            doc.text(`App: ${trunc(currentApp,14)}   |   Transaction ID: ${currentTxn}`, boxX + 4, pY + 21);
+        }
+
+        // ── DUE DATE BANNER ──
+        const dY = pY + payBoxH + 4;
+        doc.setFillColor(254, 242, 242);
+        doc.setDrawColor(252, 165, 165); doc.setLineWidth(0.5);
+        doc.roundedRect(boxX, dY, payBoxW, 13, 2, 2, 'FD');
+        doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(185, 28, 28);
+        doc.text(`NEXT FEE DUE DATE:   ${dueDateStr}`, boxX + 4, dY + 8.5);
+
+        // ── SIGNATURE + STAMP ──
+        const bottomAreaY = dY + 18;
+        const stX = boxX + 24; const stY = bottomAreaY + 16;
+        doc.setDrawColor(37, 99, 235); doc.setLineWidth(0.8);
+        doc.circle(stX, stY, 18, 'S');
+        doc.setLineWidth(0.3); doc.circle(stX, stY, 16, 'S');
+        doc.setFontSize(6.5); doc.setFont("helvetica", "bold"); doc.setTextColor(37, 99, 235);
+        doc.text("PAID & VERIFIED", stX, stY - 5, { align: "center" });
+        doc.setFontSize(6);
+        doc.text(trunc(config.libName, 18), stX, stY + 1, { align: "center" });
+        doc.text(`Ph: ${config.mobile}`, stX, stY + 7, { align: "center" });
+
+        const sigLabelX = pageW - 14 - 52;
+        doc.setFontSize(8.5); doc.setFont("helvetica", "normal"); doc.setTextColor(100, 116, 139);
+        doc.text("Authorized Signature", sigLabelX + 26, bottomAreaY + 4, { align: "center" });
+        doc.setDrawColor(203, 213, 225); doc.setLineWidth(0.3);
+        doc.line(sigLabelX, bottomAreaY + 6, sigLabelX + 52, bottomAreaY + 6);
+        if (config.signature) {
+            try {
+                const sigFormat = config.signature.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+                doc.addImage(config.signature, sigFormat, sigLabelX, bottomAreaY + 8, 52, 20);
+            } catch(e) {}
+        }
+
+        // ── FOOTER — full address: library name | address | pin code | mobile ──
+        const fY = pageH - 18;
+        doc.setFillColor(37, 99, 235);
+        doc.rect(0, fY, pageW, 18, 'F');
+        doc.setFontSize(8); doc.setFont("helvetica", "normal"); doc.setTextColor(255, 255, 255);
+        doc.text("This is a computer-generated receipt and is valid without a physical signature.", pageW / 2, fY + 6, { align: "center" });
+        doc.setFontSize(9); doc.setFont("helvetica", "bold"); doc.setTextColor(219, 234, 254);
+        const footerLine = `${trunc(config.libName,18)}  |  ${config.address}  |  PIN: ${config.pin}  |  ${config.mobile}`;
+        doc.text(trunc(footerLine, 90), pageW / 2, fY + 13, { align: "center" });
+
+        doc.save(`${data.name}_Receipt_${paymentMonth.replace(/ /g,'_')}.pdf`);
+    }
+
+    function renderHistory() {
+        const body = document.getElementById('historyBody');
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        if (historyFilter === 'attendance') { renderAdminAttendance(); return; }
+        body.innerHTML = '';
+        const today = new Date();
+        const filtered = students.filter(s => {
+            const ms = s.name.toLowerCase().includes(query) || s.regNo.toLowerCase().includes(query) || s.mobile.includes(query);
+            let dueDate = new Date(s.date);
+            if (s.feeHistory && s.feeHistory.length > 0) {
+                const lf = [...s.feeHistory].sort((a,b) => new Date(b.month)-new Date(a.month))[0];
+                dueDate = new Date(lf.month+"-01"); dueDate.setMonth(dueDate.getMonth()+1); dueDate.setDate(new Date(s.date).getDate());
+            } else { dueDate.setDate(dueDate.getDate()+30); }
+            const isPaid = today < dueDate;
+            if (historyFilter === 'paid') return ms && isPaid;
+            if (historyFilter === 'pending') return ms && !isPaid;
+            return ms;
+        });
+        if (!filtered.length) {
+            body.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📭</div><p>No records found matching your selection.</p></div>'; return;
+        }
+        filtered.slice().reverse().forEach(s => {
+            let dueDate = new Date(s.date);
+            if (s.feeHistory && s.feeHistory.length > 0) {
+                const lf = [...s.feeHistory].sort((a,b) => new Date(b.month)-new Date(a.month))[0];
+                dueDate = new Date(lf.month+"-01"); dueDate.setMonth(dueDate.getMonth()+1); dueDate.setDate(new Date(s.date).getDate());
+            } else { dueDate.setDate(dueDate.getDate()+30); }
+            const dueDateStr = formatAppDate(dueDate);
+            const isPaid = today < dueDate;
+            const statusColor = isPaid ? "#16a34a" : "#dc2626";
+            const statusText = isPaid ? "● FEE STATUS: PAID" : "● FEE STATUS: PENDING";
+            const card = document.createElement('div'); card.className = 'history-card'; card.style.borderLeftColor = statusColor;
+            card.innerHTML = `<div style="display:flex; gap:12px; align-items:center;">
+                ${s.photo ? `<img src="${s.photo}" style="width:44px; height:44px; border-radius:50%; object-fit:cover; flex-shrink:0; cursor:zoom-in;" onclick="zoomPhoto('${s.photo}')">` : '<div style="width:44px;height:44px;border-radius:50%;background:#f1f5f9;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.2rem;">👤</div>'}
+                <div style="flex:1; min-width:0;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:4px;">
+                        <strong style="font-size:0.95rem;">${s.name}</strong>
+                        <span style="color:var(--grey); font-size:0.68rem; font-weight:700;">${s.regNo}</span>
+                    </div>
+                    <p style="font-size:0.78rem; margin:3px 0; color:var(--grey);">Seat ${s.seat} &nbsp;|&nbsp; ${s.shiftName}</p>
+                    <p style="font-size:0.72rem; font-weight:800; color:${statusColor}; margin:3px 0;">${statusText}</p>
+                    <p style="font-size:0.68rem; color:#475569; margin:2px 0;">Reg: ${formatAppDate(s.date)} &nbsp;|&nbsp; Next Due: <strong>${dueDateStr}</strong></p>
+                </div>
+            </div>
+            <div class="card-actions">
+                <button class="btn-fee-h" onclick="openFeePanel('${s.id}')">Manage Fees</button>
+                <button class="btn-att-h" onclick='openReportModal(${JSON.stringify(s)})'>Attendance</button>
+                <button class="btn-edit-h" onclick="editRecord('${s.id}')">Edit</button>
+                <button class="btn-del-h" onclick="deleteRecord('${s.id}')">Delete</button>
+            </div>`;
+            body.appendChild(card);
+        });
+    }
+
+    function openFeePanel(id) {
+        currentFeeStudentId = id;
+        const s = students.find(x => x.id === id);
+        document.getElementById('fee-panel').style.display = 'block';
+        document.getElementById('fee-student-name').innerText = `${s.regNo} | ${s.name} | Seat: ${s.seat}`;
+        document.getElementById('feeMonth').value = new Date().toISOString().slice(0,7);
+        const currentShiftObj = config.shifts.find(sh => sh.id === s.shift);
+        const currentPrice = currentShiftObj ? currentShiftObj.price : s.amount;
+        document.getElementById('feeAmount').value = currentPrice;
+        document.getElementById('feePayMode').value = "Cash";
+        document.getElementById('editFeeLogIndex').value = "";
+        document.getElementById('btnFeeSubmit').innerText = "Deposit Fee";
+        document.getElementById('btnFeeCancel').style.display = "none";
+        document.querySelectorAll('.error-msg').forEach(e => e.style.display='none');
+        toggleQR('fee'); renderFeeLogs();
+        document.getElementById('fee-panel').scrollIntoView({ behavior:'smooth' });
+    }
+
+    function saveNewMonthlyFee() {
+        document.querySelectorAll('.error-msg').forEach(e => e.style.display='none');
+        const monthValue = document.getElementById('feeMonth').value, amount = document.getElementById('feeAmount').value;
+        const mode = document.getElementById('feePayMode').value;
+        let app = document.getElementById('feePayApp').value;
+        const txn = document.getElementById('feeTxnId').value.trim();
+        const editIndex = document.getElementById('editFeeLogIndex').value;
+        let err = false;
+        if (!monthValue || !amount) { alert("Please fill month and amount!"); return; }
+        const s = students.find(x => x.id === currentFeeStudentId); if (!s.feeHistory) s.feeHistory = [];
+        const regMonthStr = s.date.slice(0,7);
+        if (monthValue < regMonthStr) { alert(`Fee entry before registration month (${getFullMonthName(regMonthStr)}) is not allowed!`); return; }
+        if (editIndex === "" && s.feeHistory.some(f => f.month === monthValue)) { alert("This month's fee is already recorded!"); return; }
+        if (mode === "Online") {
+            if (app === "Other") { app = document.getElementById('feeOtherAppName').value.trim(); if (!app) { document.getElementById('err-feeOtherApp').style.display='block'; err=true; } }
+            if (!txn) { document.getElementById('err-feeTxnId').style.display='block'; err=true; }
+        }
+        if (err) return;
+        const feeData = { month:monthValue, entryDate:new Date().toISOString(), amount, mode, payApp:mode==="Online"?app:"Cash", txnId:mode==="Online"?txn:"N/A", status:"PAID", seatAtTime:s.seat, shiftAtTime:s.shiftName };
+        if (editIndex !== "") { s.feeHistory[editIndex] = feeData; resetFeeForm(); } else s.feeHistory.push(feeData);
+        document.getElementById('feeTxnId').value = ''; document.getElementById('feeOtherAppName').value = '';
+        saveToLocal(); alert("Fee record saved."); renderFeeLogs(); renderHistory();
+        if (editIndex === "") {
+            const currentShiftObj = config.shifts.find(sh => sh.id === s.shift);
+            const currentPrice = currentShiftObj ? currentShiftObj.price : s.amount;
+            document.getElementById('feeAmount').value = currentPrice;
+        }
+    }
+
+    function resetFeeForm() {
+        document.getElementById('editFeeLogIndex').value = '';
+        document.getElementById('btnFeeSubmit').innerText = "Deposit Fee";
+        document.getElementById('btnFeeCancel').style.display = "none";
+        document.getElementById('feeMonth').value = new Date().toISOString().slice(0,7);
+        document.getElementById('feePayMode').value = "Cash";
+        document.getElementById('feeTxnId').value = ''; document.getElementById('feeOtherAppName').value = '';
+        if (currentFeeStudentId) {
+            const s = students.find(x => x.id === currentFeeStudentId);
+            if (s) {
+                const currentShiftObj = config.shifts.find(sh => sh.id === s.shift);
+                const currentPrice = currentShiftObj ? currentShiftObj.price : s.amount;
+                document.getElementById('feeAmount').value = currentPrice;
+            }
+        }
+        toggleQR('fee'); checkOtherApp('fee');
+    }
+
+    function renderFeeLogs() {
+        const s = students.find(x => x.id === currentFeeStudentId);
+        const tbody = document.getElementById('feeLogsBody'); tbody.innerHTML = '';
+        if (!s.feeHistory || s.feeHistory.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:16px;">No fee history found.</td></tr>'; return;
+        }
+        s.feeHistory.forEach((f, index) => {
+            const tr = document.createElement('tr');
+            let actionsHtml;
+            if (index === 0) {
+                actionsHtml = `<div class="fee-action-cell">
+                    <button class="btn-fee-pdf" onclick="downloadSpecificMonth(${index})">PDF</button>
+                    <span style="font-size:0.6rem;color:#94a3b8;text-align:center;">(Locked)</span>
+                </div>`;
+            } else {
+                actionsHtml = `<div class="fee-action-cell">
+                    <button class="btn-fee-edit" onclick="editFeeEntry(${index})">Edit</button>
+                    <button class="btn-fee-pdf" onclick="downloadSpecificMonth(${index})">PDF</button>
+                    <button class="btn-fee-del" onclick="deleteFeeEntry(${index})">Delete</button>
+                </div>`;
+            }
+            tr.innerHTML = `<td><strong>${getFullMonthName(f.month)}</strong></td><td>${formatAppDate(f.entryDate)}</td><td>₹${f.amount}</td><td>${f.mode==='Online'?f.payApp:'Cash'}</td><td style="font-size:0.75rem;">${f.txnId}</td><td>${actionsHtml}</td>`;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function downloadSpecificMonth(index) { const s = students.find(x => x.id === currentFeeStudentId); if (s) generatePDF(s, index); }
+
+    function editFeeEntry(index) {
+        if (index === 0) return;
+        const s = students.find(x => x.id === currentFeeStudentId), f = s.feeHistory[index];
+        document.getElementById('feeMonth').value = f.month; document.getElementById('feeAmount').value = f.amount;
+        document.getElementById('feePayMode').value = f.mode; document.getElementById('editFeeLogIndex').value = index;
+        document.getElementById('btnFeeSubmit').innerText = "Update Entry"; document.getElementById('btnFeeCancel').style.display = "block";
+        if (f.mode === "Online") {
+            const apps = ["PhonePe","Google Pay","Paytm","Supermoney","Navi","BHIM"];
+            if (apps.includes(f.payApp)) document.getElementById('feePayApp').value = f.payApp;
+            else { document.getElementById('feePayApp').value = "Other"; document.getElementById('feeOtherAppName').value = f.payApp; }
+            document.getElementById('feeTxnId').value = f.txnId;
+        }
+        toggleQR('fee'); checkOtherApp('fee');
+    }
+
+    function deleteFeeEntry(index) {
+        if (index === 0) { alert("First fee entry cannot be deleted."); return; }
+        if (!confirm("Delete this fee record?")) return;
+        const s = students.find(x => x.id === currentFeeStudentId);
+        s.feeHistory.splice(index, 1); saveToLocal(); renderFeeLogs(); renderHistory();
+    }
+
+    function editRecord(id) {
+        const s = students.find(x => x.id === id);
+        switchTab('booking-sec', document.querySelectorAll('#admin-bottom-nav .nav-item')[1]);
+        document.getElementById('editId').value = s.id; document.getElementById('name').value = s.name;
+        document.getElementById('fname').value = s.fname; document.getElementById('mobile').value = s.mobile;
+        document.getElementById('email').value = s.email; document.getElementById('shift').value = s.shift;
+        document.getElementById('dob').value = s.dob || '';
+        const payMethodSelect = document.getElementById('payMethod'); payMethodSelect.value = s.mode; payMethodSelect.disabled = true;
+        const payAppSelect = document.getElementById('payApp'); const txnInput = document.getElementById('txnId');
+        if (s.mode === "Online") {
+            txnInput.value = s.txnId; txnInput.readOnly = true;
+            const apps = ["PhonePe","Google Pay","Paytm","Supermoney","Navi","BHIM"];
+            if (apps.includes(s.payApp)) payAppSelect.value = s.payApp;
+            else { payAppSelect.value = "Other"; document.getElementById('otherAppName').value = s.payApp; document.getElementById('otherAppName').readOnly = true; }
+            payAppSelect.disabled = true;
+        } else { payAppSelect.disabled = true; txnInput.readOnly = true; }
+        photoData = s.photo; if (photoData) { const p = document.getElementById('photo-preview-img'); p.src = photoData; p.style.display = 'block'; }
+        selectedSeat = s.seat; document.getElementById('seatDisplay').value = "Seat No: " + s.seat;
+        document.getElementById('formTitle').innerText = "Update Registration";
+        document.getElementById('cancelEditBtn').style.display = "block";
+        document.getElementById('mainBtn').innerText = "Confirm Update";
+        updateShift();
+    }
+
+    function deleteRecord(id) {
+        if (!confirm("Permanently delete this student record?")) return;
+        const s = students.find(x => x.id === id);
+        db[s.shift] = db[s.shift].filter(n => n !== s.seat);
+        attendances = attendances.filter(a => a.regNo !== s.regNo);
+        students = students.filter(x => x.id !== id);
+        saveToLocal(); renderHistory();
+    }
+
+    // FIX 4: switchTab closes fee panel when switching away from history
+    function switchTab(id, el) {
+        // Close fee panel whenever switching tabs
+        document.getElementById('fee-panel').style.display = 'none';
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('#admin-bottom-nav .nav-item').forEach(n => n.classList.remove('active'));
+        const target = document.getElementById(id);
+        if (target) target.classList.add('active');
+        if (el) el.classList.add('active');
+        if (id === 'history-sec') renderHistory();
+        if (id === 'queries-sec') renderAdminTickets();
+    }
+
+    function switchStudentTab(id, el) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('#student-bottom-nav .nav-item').forEach(n => n.classList.remove('active'));
+        const target = document.getElementById(id);
+        if (target) target.classList.add('active');
+        if (el) el.classList.add('active');
+        if (id === 'stu-queries-sec') renderStudentTickets();
+    }
+
+    function switchStudentToQueries() {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.getElementById('stu-queries-sec').classList.add('active');
+        setStudentNavActive('stu-queries-nav-btn');
+        renderStudentTickets();
+    }
+
+    function updateShift() {
+        const sid = document.getElementById('shift').value;
+        if (!sid) { document.getElementById('priceDisplay').innerText = 'Payable: ₹0'; return; }
+        const s = config.shifts.find(x => x.id === sid);
+        if (s) { document.getElementById('priceDisplay').innerText = `Payable: ₹${s.price}`; hideError('err-shift-select'); }
+        toggleQR('main'); initGrid();
+    }
+
+    function resetForm() {
+        document.querySelectorAll('#booking-sec input').forEach(i => { i.value=''; i.readOnly=false; });
+        document.querySelectorAll('#booking-sec select').forEach(s => s.disabled=false);
+        document.getElementById('otherAppName').readOnly = false;
+        document.getElementById('editId').value = ''; photoData = null; selectedSeat = null;
+        document.getElementById('shift').value = ""; document.getElementById('payMethod').value = "Cash";
+        document.getElementById('photo-preview-img').style.display = "none";
+        document.getElementById('cancelEditBtn').style.display = "none";
+        document.getElementById('formTitle').innerText = "Student Information";
+        document.getElementById('mainBtn').innerText = "Confirm Registration";
+        toggleQR('main'); backToDetails();
+    }
+
+    // ===== HELP CENTER =====
+    function openHelpCenter() {
+        document.getElementById('hc-step1').style.display='block';
+        document.getElementById('hc-step2').style.display='none';
+        document.getElementById('hc-step3').style.display='none';
+        document.getElementById('hc-reg-input').value='';
+        document.getElementById('hc-category').value='';
+        document.getElementById('hc-description').value='';
+        document.getElementById('hc-file-preview').style.display='none';
+        document.getElementById('hc-file-input').value='';
+        document.getElementById('err-hc-reg').innerText='Please enter your 10-digit registration number';
+        hcFileData=null; hcVerifiedStudent=null;
+        document.querySelectorAll('.error-msg').forEach(e => e.style.display='none');
+        document.getElementById('help-center-overlay').style.display='flex';
+    }
+
+    function closeHelpCenter() { document.getElementById('help-center-overlay').style.display='none'; hcVerifiedStudent=null; hcFileData=null; }
+
+    function hcVerifyReg() {
+        const regSuffix = document.getElementById('hc-reg-input').value;
+        if (!regSuffix || regSuffix.length !== 10) { document.getElementById('err-hc-reg').style.display='block'; return; }
+        const found = students.find(s => s.regNo === "REG"+regSuffix);
+        if (!found) { document.getElementById('err-hc-reg').innerText='No student found with this registration number'; document.getElementById('err-hc-reg').style.display='block'; return; }
+        hcVerifiedStudent = found;
+        document.getElementById('hc-verified-name').innerText = '✓ ' + found.name;
+        document.getElementById('hc-verified-reg').innerText = found.regNo;
+        document.getElementById('hc-step1').style.display='none';
+        document.getElementById('hc-step2').style.display='block';
+        document.getElementById('err-hc-reg').innerText='Please enter your 10-digit registration number';
+    }
+
+    function hcGoBack() { document.getElementById('hc-step2').style.display='none'; document.getElementById('hc-step1').style.display='block'; hcVerifiedStudent=null; hcFileData=null; }
+
+    function handleHcFileSelect(input) {
+        if (!input.files || !input.files[0]) return;
+        const file = input.files[0];
+        const allowed = ['application/pdf','image/jpeg','image/jpg','image/png'];
+        if (!allowed.includes(file.type)) { document.getElementById('err-hc-file').innerText='Only PDF, JPG, PNG allowed'; document.getElementById('err-hc-file').style.display='block'; input.value=''; return; }
+        if (file.size > 5*1024*1024) { document.getElementById('err-hc-file').innerText='File must be under 5MB'; document.getElementById('err-hc-file').style.display='block'; input.value=''; return; }
+        hideError('err-hc-file');
+        const reader = new FileReader();
+        reader.onload = function(e) { hcFileData={name:file.name,type:file.type,data:e.target.result}; document.getElementById('hc-file-name').innerText=file.name; document.getElementById('hc-file-preview').style.display='flex'; };
+        reader.readAsDataURL(file);
+    }
+
+    function removeHcFile() { hcFileData=null; document.getElementById('hc-file-input').value=''; document.getElementById('hc-file-preview').style.display='none'; }
+
+    function submitHelpTicket() {
+        document.querySelectorAll('.error-msg').forEach(e => e.style.display='none');
+        let err = false;
+        const category = document.getElementById('hc-category').value;
+        const desc = document.getElementById('hc-description').value.trim();
+        if (!category) { document.getElementById('err-hc-category').style.display='block'; err=true; }
+        if (desc.length < 20) { document.getElementById('err-hc-desc').innerText='Minimum 20 characters required'; document.getElementById('err-hc-desc').style.display='block'; err=true; }
+        if (err || !hcVerifiedStudent) return;
+        const ticketId = 'TIC' + Math.floor(1000000000 + Math.random()*9000000000).toString().slice(0,10);
+        tickets.push({ id:ticketId, regNo:hcVerifiedStudent.regNo, studentName:hcVerifiedStudent.name, category, description:desc, file:hcFileData, status:'Open', createdAt:new Date().toISOString(), updatedAt:new Date().toISOString(), messages:[], timeline:[{action:'Ticket Created',time:new Date().toISOString(),by:'Student'}], closedAt:null, adminRead:false, studentRead:true });
+        saveToLocal();
+        document.getElementById('hc-generated-ticketid').innerText = ticketId;
+        document.getElementById('hc-step2').style.display='none';
+        document.getElementById('hc-step3').style.display='block';
+        updateAdminTicketNotif();
+    }
+
+    // ===== STUDENT TICKETS =====
+    function handleStuTicketFile(input) {
+        if (!input.files || !input.files[0]) return;
+        const file = input.files[0];
+        const allowed = ['application/pdf','image/jpeg','image/jpg','image/png'];
+        if (!allowed.includes(file.type)) { document.getElementById('err-stu-ticket-file').innerText='Only PDF, JPG, PNG allowed'; document.getElementById('err-stu-ticket-file').style.display='block'; input.value=''; return; }
+        if (file.size > 5*1024*1024) { document.getElementById('err-stu-ticket-file').innerText='File must be under 5MB'; document.getElementById('err-stu-ticket-file').style.display='block'; input.value=''; return; }
+        hideError('err-stu-ticket-file');
+        const reader = new FileReader();
+        reader.onload = function(e) { stuTicketFileData={name:file.name,type:file.type,data:e.target.result}; document.getElementById('stu-ticket-file-name').innerText=file.name; document.getElementById('stu-ticket-file-preview').style.display='flex'; };
+        reader.readAsDataURL(file);
+    }
+
+    function removeStuTicketFile() { stuTicketFileData=null; document.getElementById('stu-ticket-file-input').value=''; document.getElementById('stu-ticket-file-preview').style.display='none'; }
+
+    function submitStudentTicket() {
+        document.querySelectorAll('.error-msg').forEach(e => e.style.display='none');
+        let err = false;
+        const category = document.getElementById('stu-ticket-category').value;
+        const desc = document.getElementById('stu-ticket-desc').value.trim();
+        if (!category) { document.getElementById('err-stu-ticket-cat').style.display='block'; err=true; }
+        if (desc.length < 20) { document.getElementById('err-stu-ticket-desc').innerText='Minimum 20 characters required'; document.getElementById('err-stu-ticket-desc').style.display='block'; err=true; }
+        if (err || !loggedInStudent) return;
+        const ticketId = 'TIC' + Math.floor(1000000000 + Math.random()*9000000000).toString().slice(0,10);
+        tickets.push({ id:ticketId, regNo:loggedInStudent.regNo, studentName:loggedInStudent.name, category, description:desc, file:stuTicketFileData, status:'Open', createdAt:new Date().toISOString(), updatedAt:new Date().toISOString(), messages:[], timeline:[{action:'Ticket Created',time:new Date().toISOString(),by:'Student'}], closedAt:null, adminRead:false, studentRead:true });
+        saveToLocal();
+        document.getElementById('stu-ticket-category').value=''; document.getElementById('stu-ticket-desc').value='';
+        stuTicketFileData=null; document.getElementById('stu-ticket-file-preview').style.display='none'; document.getElementById('stu-ticket-file-input').value='';
+        updateAdminTicketNotif(); renderStudentTickets();
+        alert(`Ticket submitted!\nTicket ID: ${ticketId}\nPlease save this ID.`);
+    }
+
+    function renderStudentTickets() {
+        const listEl = document.getElementById('stu-my-tickets-list'); if (!listEl) return;
+        const myTickets = tickets.filter(t => t.regNo === loggedInStudent.regNo).reverse();
+        if (myTickets.length === 0) { listEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🎫</div><p>No tickets submitted yet.</p></div>'; return; }
+        listEl.innerHTML = '';
+        myTickets.forEach(t => {
+            const card = document.createElement('div'); card.className = `ticket-card status-${t.status.toLowerCase().replace(/ /g,'_')}`;
+            const badge = getStatusBadgeHtml(t.status); const hasUnread = !t.studentRead;
+            card.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
+                <div><div style="font-size:0.8rem; font-weight:800;">${t.id} ${hasUnread?'<span class="notif-dot"></span>':''}</div>
+                <div style="font-size:0.75rem; color:var(--grey); margin-top:3px;">${t.category}</div></div>
+                <div style="text-align:right;">${badge}<div style="font-size:0.65rem; color:#94a3b8; margin-top:4px;">${formatAppDate(t.updatedAt)}</div></div>
+            </div>
+            <div style="font-size:0.78rem; color:#475569; margin-top:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${t.description.slice(0,80)}${t.description.length>80?'...':''}</div>
+            <button onclick="openStudentTicketDetail('${t.id}')" style="background:var(--primary); margin-top:10px; padding:9px; font-size:0.75rem;">View Ticket & Replies</button>`;
+            listEl.appendChild(card);
+        });
+        renderStuQueriesNotif();
+    }
+
+    function renderStudentTicketHistory() {
+        const tbody = document.getElementById('stu-ticket-tbody'); if (!tbody) return; tbody.innerHTML='';
+        const myTickets = tickets.filter(t => t.regNo === loggedInStudent.regNo).reverse();
+        if (myTickets.length === 0) { tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:12px;">No tickets yet.</td></tr>'; return; }
+        myTickets.forEach(t => {
+            const tr = document.createElement('tr'); const hasUnread = !t.studentRead;
+            tr.innerHTML = `<td style="font-weight:800; font-size:0.78rem;">${t.id}${hasUnread?'<span class="notif-dot" style="width:6px;height:6px;"></span>':''}</td>
+                <td style="font-size:0.78rem;">${t.category}</td><td style="font-size:0.78rem;">${formatAppDate(t.updatedAt)}</td>
+                <td>${getStatusBadgeHtml(t.status)}</td>
+                <td><button class="btn-dl-h" style="background:var(--primary);" onclick="openStudentTicketDetail('${t.id}')">View</button></td>`;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderStudentTicketNotifications() {
+        const area = document.getElementById('stu-ticket-notif-area'); if (!area || !loggedInStudent) return;
+        const unread = tickets.filter(t => t.regNo===loggedInStudent.regNo && !t.studentRead);
+        area.innerHTML = unread.length > 0 ? `<div class="notif-banner">🔔 You have ${unread.length} new reply/update on your ticket(s). <button onclick="switchStudentToQueries()" style="width:auto;padding:4px 12px;margin:0 0 0 auto;font-size:0.7rem;background:var(--primary);">View</button></div>` : '';
+    }
+
+    function updateStudentTabNotif() {
+        if (!loggedInStudent) return;
+        const unread = tickets.filter(t => t.regNo===loggedInStudent.regNo && !t.studentRead);
+        const navBtn = document.getElementById('stu-queries-nav-btn');
+        if (navBtn) navBtn.innerHTML = unread.length>0 ? `💬 Queries <span class="notif-dot"></span>` : '💬 Queries';
+    }
+
+    function openStudentTicketDetail(ticketId) {
+        const t = tickets.find(x => x.id===ticketId); if (!t) return;
+        t.studentRead=true; saveToLocal(); updateStudentTabNotif();
+        renderStudentTicketHistory();
+        renderStudentTicketNotifications();
+        renderStudentTickets();
+        openTicketDetailModal(ticketId, 'student');
+    }
+
+    // ===== ADMIN TICKETS =====
+    function setAdminTicketFilter(type, el) {
+        currentAdminTicketFilter=type;
+        document.querySelectorAll('#queries-sec .filter-tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active'); renderAdminTickets();
+    }
+
+    function renderAdminTickets() {
+        const tbody = document.getElementById('admin-ticket-tbody'); if (!tbody) return; tbody.innerHTML='';
+        const query = (document.getElementById('admin-ticket-search')?document.getElementById('admin-ticket-search').value:'').toLowerCase();
+        let filtered = tickets.filter(t => {
+            const ms = t.id.toLowerCase().includes(query)||t.studentName.toLowerCase().includes(query)||t.regNo.toLowerCase().includes(query)||t.category.toLowerCase().includes(query);
+            const mf = currentAdminTicketFilter==='all'||t.status===currentAdminTicketFilter;
+            return ms && mf;
+        });
+        if (filtered.length===0) { tbody.innerHTML='<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:20px;">No tickets found.</td></tr>'; return; }
+        filtered.slice().reverse().forEach(t => {
+            const tr = document.createElement('tr'); const hasUnread = !t.adminRead;
+            const lastMsg = t.messages.length>0?t.messages[t.messages.length-1]:null;
+            tr.innerHTML = `<td style="font-weight:800;font-size:0.78rem;white-space:nowrap;">${t.id}${hasUnread?'<span class="notif-dot" style="width:6px;height:6px;"></span>':''}</td>
+                <td>${t.studentName}</td><td style="font-size:0.78rem;">${t.regNo}</td><td style="font-size:0.78rem;">${t.category}</td>
+                <td>${getStatusBadgeHtml(t.status)}</td>
+                <td style="font-size:0.72rem;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${lastMsg?lastMsg.text.slice(0,30)+'…':'—'}</td>
+                <td style="font-size:0.72rem;">${formatAppDate(t.createdAt)}</td>
+                <td><button style="background:var(--primary);padding:6px 12px;font-size:0.7rem;width:auto;margin:0;" onclick="openAdminTicketDetail('${t.id}')">Open</button></td>`;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function updateAdminTicketNotif() {
+        const unread = tickets.filter(t => !t.adminRead);
+        const navEl = document.getElementById('admin-queries-nav');
+        if (navEl) navEl.innerHTML = unread.length>0 ? `💬 Queries <span class="notif-dot"></span>` : '💬 Queries';
+    }
+
+    function openAdminTicketDetail(ticketId) {
+        const t = tickets.find(x => x.id===ticketId); if (!t) return;
+        t.adminRead=true; saveToLocal(); updateAdminTicketNotif();
+        openTicketDetailModal(ticketId, 'admin');
+        setTimeout(() => renderAdminTickets(), 100);
+    }
+
+    // ===== SHARED TICKET MODAL =====
+    function getStatusBadgeHtml(status) {
+        const map = {'Open':'badge-open','Working':'badge-working','Waiting for Student Reply':'badge-waiting','Closed':'badge-closed'};
+        return `<span class="ticket-badge ${map[status]||'badge-open'}">${status}</span>`;
+    }
+
+    function openTicketDetailModal(ticketId, role) {
+        const t = tickets.find(x => x.id===ticketId); if (!t) return;
+        selectedStarRating = 0;
+        document.getElementById('td-ticket-id').innerText = t.id;
+        document.getElementById('td-category').innerText = t.category;
+        const sb = document.getElementById('td-status-badge');
+        sb.className = 'ticket-badge ' + ({'Open':'badge-open','Working':'badge-working','Waiting for Student Reply':'badge-waiting','Closed':'badge-closed'}[t.status]||'badge-open');
+        sb.innerText = t.status;
+        const body = document.getElementById('ticket-detail-body-content');
+        let replyLocked = false;
+        if (t.status==='Closed' && t.closedAt) { const hrs = (Date.now()-new Date(t.closedAt).getTime())/(1000*60*60); if (hrs>48 && role==='student') replyLocked=true; }
+        let html = '';
+        if (t.category==='Technical Problem' && t.transferredToDev) {
+            html += `<div class="transfer-badge">🔄 This technical issue has been escalated to the software developer.<br><small style="font-weight:400;margin-top:4px;display:block;">Transferred: ${formatAppDate(t.transferredAt)} ${formatAppTime(t.transferredAt)}</small></div>`;
+        }
+        html += `<div style="background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:15px;margin-bottom:15px;margin-top:10px;">
+            <div style="font-size:0.7rem;font-weight:800;color:var(--grey);margin-bottom:6px;text-transform:uppercase;">Original Complaint</div>
+            <div style="font-size:0.85rem;color:var(--dark);line-height:1.6;">${t.description}</div>
+            ${t.file?`<div style="margin-top:10px;"><a href="${t.file.data}" download="${t.file.name}" style="color:var(--primary);font-size:0.75rem;font-weight:700;text-decoration:none;">📎 ${t.file.name}</a></div>`:''}
+            <div style="font-size:0.65rem;color:#94a3b8;margin-top:6px;">Submitted: ${formatAppDate(t.createdAt)} ${formatAppTime(t.createdAt)}</div>
+        </div>`;
+        if (t.timeline.length>0) {
+            html += `<div style="margin-bottom:15px;"><div style="font-size:0.7rem;font-weight:800;color:var(--grey);margin-bottom:8px;text-transform:uppercase;">Timeline</div>
+                ${t.timeline.map(tl=>`<div class="timeline-item"><div class="timeline-dot"></div><div class="timeline-text">${tl.action} <span style="color:#94a3b8;">— ${formatAppDate(tl.time)} ${formatAppTime(tl.time)}</span></div></div>`).join('')}</div>`;
+        }
+        if (t.messages.length>0) {
+            html += `<div style="font-size:0.7rem;font-weight:800;color:var(--grey);margin-bottom:8px;text-transform:uppercase;">Conversation</div><div class="chat-messages">`;
+            t.messages.forEach(m => {
+                const isAdmin = m.by==='admin';
+                html += `<div class="chat-msg ${isAdmin?'admin':'student'}"><div>${m.text}</div>${m.file?`<div style="margin-top:5px;"><a href="${m.file.data}" download="${m.file.name}" style="color:${isAdmin?'#1d4ed8':'#475569'};font-size:0.7rem;text-decoration:none;">📎 ${m.file.name}</a></div>`:''}<div class="msg-meta">${isAdmin?'👤 Admin':'🎓 Student'} · ${formatAppDate(m.time)} ${formatAppTime(m.time)}</div></div>`;
+            });
+            html += `</div>`;
+        }
+        if (role==='admin') {
+            html += `<hr style="border:0;border-top:1px solid var(--border);margin:15px 0;">
+            <div style="font-size:0.7rem;font-weight:800;color:var(--grey);margin-bottom:8px;text-transform:uppercase;">Admin Reply</div>
+            <textarea id="td-admin-reply" rows="3" placeholder="Type your reply to student..."></textarea>
+            <div class="file-upload-area" onclick="document.getElementById('td-admin-file').click()" style="margin:8px 0;padding:10px;">📎 Attach File (optional)<input type="file" id="td-admin-file" accept=".pdf,.jpg,.jpeg,.png" onchange="handleAdminReplyFile(this)"></div>
+            <div id="td-admin-file-preview" class="attached-file-preview" style="display:none;margin-bottom:8px;"><span>📄</span><span id="td-admin-file-name" style="flex:1;"></span><button class="remove-file" onclick="removeAdminReplyFile()">✕</button></div>
+            <div class="error-msg" id="err-td-admin-reply" style="margin-bottom:8px;">Please type a reply before sending</div>
+            <button onclick="submitAdminReply('${t.id}')" style="background:#10b981;padding:10px;font-size:0.8rem;">Send Reply</button>
+            <div style="margin-top:14px;"><label style="font-size:0.7rem;font-weight:800;color:var(--grey);">CHANGE TICKET STATUS</label>
+            <select id="td-status-change" style="margin-top:5px;padding:10px;font-size:0.85rem;">
+                <option value="Open" ${t.status==='Open'?'selected':''}>Open</option>
+                <option value="Working" ${t.status==='Working'?'selected':''}>Working</option>
+                <option value="Waiting for Student Reply" ${t.status==='Waiting for Student Reply'?'selected':''}>Waiting for Student Reply</option>
+                <option value="Closed" ${t.status==='Closed'?'selected':''}>Closed</option>
+            </select>
+            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+                <button onclick="changeTicketStatus('${t.id}')" style="background:#6366f1;flex:1;padding:10px;font-size:0.8rem;margin:0;">Update Status</button>
+                ${t.status==='Closed'?`<button onclick="reopenTicket('${t.id}')" style="background:var(--selected);flex:1;padding:10px;font-size:0.8rem;margin:0;">Reopen</button>`:''}
+            </div></div>
+            ${t.category==='Technical Problem'?`<div style="margin-top:12px;background:#fdf4ff;border:1px solid #e9d5ff;border-radius:10px;padding:12px;"><div style="font-size:0.7rem;font-weight:800;color:#7c3aed;margin-bottom:8px;text-transform:uppercase;">🔧 Technical Escalation</div>${t.transferredToDev?`<div style="font-size:0.8rem;color:#7c3aed;font-weight:700;">Transferred on ${formatAppDate(t.transferredAt)}</div>`:`<button onclick="transferToDeveloper('${t.id}')" style="background:#7c3aed;padding:10px;font-size:0.8rem;margin:0;">🔄 Transfer to Developer</button>`}</div>`:''}
+            ${t.feedback?`<div style="margin-top:12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px;"><div style="font-size:0.7rem;font-weight:800;color:#15803d;margin-bottom:6px;text-transform:uppercase;">📝 Student Feedback</div><div style="font-size:0.9rem;margin-bottom:4px;">${'⭐'.repeat(t.feedback.rating)}${'☆'.repeat(5-t.feedback.rating)}</div><div style="font-size:0.82rem;color:var(--dark);">${t.feedback.comment||'<em style="color:#94a3b8">No comment</em>'}</div><div style="font-size:0.65rem;color:#94a3b8;margin-top:4px;">${formatAppDate(t.feedback.time)}</div></div>`:''}`;
+        } else {
+            if (t.status==='Closed' && !t.feedback) {
+                html += `<div class="feedback-box" style="margin-top:10px;"><div class="fb-label">⭐ Rate your support experience</div>
+                <div class="star-rating" id="star-rating-row">
+                    <button class="star-btn" onclick="selectStar(1,'${t.id}')">★</button>
+                    <button class="star-btn" onclick="selectStar(2,'${t.id}')">★</button>
+                    <button class="star-btn" onclick="selectStar(3,'${t.id}')">★</button>
+                    <button class="star-btn" onclick="selectStar(4,'${t.id}')">★</button>
+                    <button class="star-btn" onclick="selectStar(5,'${t.id}')">★</button>
+                </div>
+                <textarea id="feedback-comment" rows="2" placeholder="Leave a comment (optional)..." style="margin-bottom:8px;font-size:0.85rem;"></textarea>
+                <div class="error-msg" id="err-feedback-star" style="margin-bottom:8px;">Please select a star rating</div>
+                <button onclick="submitFeedback('${t.id}')" style="background:var(--selected);padding:10px;font-size:0.8rem;">Submit Feedback</button></div>`;
+            } else if (t.status==='Closed' && t.feedback) {
+                html += `<div class="feedback-submitted">Feedback submitted. Rating: ${'⭐'.repeat(t.feedback.rating)}</div>`;
+            }
+            if (!replyLocked && t.status!=='Closed') {
+                html += `<hr style="border:0;border-top:1px solid var(--border);margin:15px 0;">
+                <div style="font-size:0.7rem;font-weight:800;color:var(--grey);margin-bottom:8px;text-transform:uppercase;">Reply to Admin</div>
+                <textarea id="td-stu-reply" rows="3" placeholder="Type your reply..." style="margin-bottom:8px;"></textarea>
+                <div class="file-upload-area" onclick="document.getElementById('td-stu-file').click()" style="margin-bottom:8px;padding:10px;">📎 Attach File (optional)<input type="file" id="td-stu-file" accept=".pdf,.jpg,.jpeg,.png" onchange="handleStuReplyFile(this)"></div>
+                <div id="td-stu-file-preview" class="attached-file-preview" style="display:none;margin-bottom:8px;"><span>📄</span><span id="td-stu-file-name" style="flex:1;"></span><button class="remove-file" onclick="removeStuReplyFile()">✕</button></div>
+                <div class="error-msg" id="err-td-stu-reply" style="margin-bottom:8px;">Please type a reply before sending</div>
+                <button onclick="submitStudentReply('${t.id}')" style="background:#10b981;padding:10px;font-size:0.8rem;">Send Reply</button>`;
+            } else if (t.status==='Closed') {
+                if (replyLocked) {
+                    html += `<div class="reply-locked-msg">🔒 Reply window expired. Ticket was closed over 48 hours ago.</div>`;
+                } else {
+                    html += `<hr style="border:0;border-top:1px solid var(--border);margin:15px 0;">
+                    <textarea id="td-stu-reply" rows="3" placeholder="Type your reply..." style="margin-bottom:8px;"></textarea>
+                    <div class="file-upload-area" onclick="document.getElementById('td-stu-file').click()" style="margin-bottom:8px;padding:10px;">📎 Attach File<input type="file" id="td-stu-file" accept=".pdf,.jpg,.jpeg,.png" onchange="handleStuReplyFile(this)"></div>
+                    <div id="td-stu-file-preview" class="attached-file-preview" style="display:none;margin-bottom:8px;"><span>📄</span><span id="td-stu-file-name" style="flex:1;"></span><button class="remove-file" onclick="removeStuReplyFile()">✕</button></div>
+                    <div class="error-msg" id="err-td-stu-reply" style="margin-bottom:8px;">Please type before sending</div>
+                    <button onclick="submitStudentReply('${t.id}')" style="background:#10b981;padding:10px;font-size:0.8rem;">Send Reply</button>
+                    <div style="font-size:0.7rem;color:var(--selected);margin-top:6px;text-align:center;font-weight:700;">⚠ Ticket closed. You can reply within 48 hours.</div>`;
+                }
+            }
+        }
+        body.innerHTML = html;
+        document.getElementById('ticket-detail-modal').classList.add('modal-open');
+        document.getElementById('ticket-detail-modal').scrollTop = 0;
+    }
+
+    function handleAdminReplyFile(input) {
+        if (!input.files || !input.files[0]) return;
+        const file = input.files[0];
+        if (file.size > 5*1024*1024) { alert("File too large. Max 5MB."); input.value=''; return; }
+        const reader = new FileReader();
+        reader.onload = function(e) { adminReplyFileData={name:file.name,type:file.type,data:e.target.result}; document.getElementById('td-admin-file-name').innerText=file.name; document.getElementById('td-admin-file-preview').style.display='flex'; };
+        reader.readAsDataURL(file);
+    }
+
+    function removeAdminReplyFile() { adminReplyFileData=null; document.getElementById('td-admin-file').value=''; document.getElementById('td-admin-file-preview').style.display='none'; }
+
+    function handleStuReplyFile(input) {
+        if (!input.files || !input.files[0]) return;
+        const file = input.files[0];
+        if (file.size > 5*1024*1024) { alert("File too large. Max 5MB."); input.value=''; return; }
+        const reader = new FileReader();
+        reader.onload = function(e) { stuReplyFileData={name:file.name,type:file.type,data:e.target.result}; document.getElementById('td-stu-file-name').innerText=file.name; document.getElementById('td-stu-file-preview').style.display='flex'; };
+        reader.readAsDataURL(file);
+    }
+
+    function removeStuReplyFile() { stuReplyFileData=null; document.getElementById('td-stu-file').value=''; document.getElementById('td-stu-file-preview').style.display='none'; }
+
+    function submitAdminReply(ticketId) {
+        const replyText = document.getElementById('td-admin-reply').value.trim();
+        if (!replyText) { document.getElementById('err-td-admin-reply').style.display='block'; return; }
+        hideError('err-td-admin-reply');
+        const t = tickets.find(x => x.id===ticketId); if (!t) return;
+        t.messages.push({by:'admin',text:replyText,file:adminReplyFileData,time:new Date().toISOString()});
+        t.updatedAt=new Date().toISOString(); t.studentRead=false;
+        t.timeline.push({action:'Admin replied',time:new Date().toISOString(),by:'Admin'});
+        adminReplyFileData=null; saveToLocal();
+        openTicketDetailModal(ticketId, 'admin'); setTimeout(()=>renderAdminTickets(),100);
+    }
+
+    function submitStudentReply(ticketId) {
+        const replyTextEl = document.getElementById('td-stu-reply'); if (!replyTextEl) return;
+        const replyText = replyTextEl.value.trim();
+        if (!replyText) { document.getElementById('err-td-stu-reply').style.display='block'; return; }
+        hideError('err-td-stu-reply');
+        const t = tickets.find(x => x.id===ticketId); if (!t) return;
+        if (t.status==='Closed' && t.closedAt) {
+            const hrs = (Date.now()-new Date(t.closedAt).getTime())/(1000*60*60);
+            if (hrs>48) { alert("Reply window has expired."); return; }
+        }
+        t.messages.push({by:'student',text:replyText,file:stuReplyFileData,time:new Date().toISOString()});
+        t.updatedAt=new Date().toISOString(); t.adminRead=false; t.studentRead=true;
+        t.timeline.push({action:'Student replied',time:new Date().toISOString(),by:'Student'});
+        stuReplyFileData=null; saveToLocal(); updateAdminTicketNotif();
+        openTicketDetailModal(ticketId,'student'); renderStudentTickets(); renderStudentTicketHistory();
+    }
+
+    function changeTicketStatus(ticketId) {
+        const newStatus = document.getElementById('td-status-change').value;
+        const t = tickets.find(x => x.id===ticketId); if (!t) return;
+        const old = t.status; t.status=newStatus; t.updatedAt=new Date().toISOString(); t.studentRead=false;
+        if (newStatus==='Closed' && old!=='Closed') t.closedAt=new Date().toISOString();
+        t.timeline.push({action:`Status changed to "${newStatus}"`,time:new Date().toISOString(),by:'Admin'});
+        saveToLocal(); openTicketDetailModal(ticketId,'admin'); setTimeout(()=>renderAdminTickets(),100);
+    }
+
+    function reopenTicket(ticketId) {
+        const t = tickets.find(x => x.id===ticketId); if (!t) return;
+        if (!confirm("Reopen this ticket?")) return;
+        t.status='Open'; t.closedAt=null; t.updatedAt=new Date().toISOString(); t.studentRead=false;
+        t.timeline.push({action:'Ticket Reopened',time:new Date().toISOString(),by:'Admin'});
+        saveToLocal(); openTicketDetailModal(ticketId,'admin'); setTimeout(()=>renderAdminTickets(),100);
+    }
+
+    function closeTicketDetailModal() {
+        document.getElementById('ticket-detail-modal').classList.remove('modal-open');
+        adminReplyFileData=null; stuReplyFileData=null;
+        if (loggedInStudent) { updateStudentTabNotif(); renderStudentTicketNotifications(); }
+    }
+
+    function selectStar(num, ticketId) {
+        selectedStarRating=num;
+        const stars = document.querySelectorAll('#star-rating-row .star-btn');
+        stars.forEach((btn,i) => {
+            btn.innerText = '★';
+            if (i < num) { btn.classList.add('selected'); }
+            else { btn.classList.remove('selected'); }
+        });
+        hideError('err-feedback-star');
+    }
+
+    function submitFeedback(ticketId) {
+        if (selectedStarRating===0) { document.getElementById('err-feedback-star').style.display='block'; return; }
+        const comment = document.getElementById('feedback-comment') ? document.getElementById('feedback-comment').value.trim() : '';
+        const t = tickets.find(x => x.id===ticketId); if (!t) return;
+        t.feedback={rating:selectedStarRating,comment,time:new Date().toISOString()};
+        t.timeline.push({action:`Student submitted feedback (${selectedStarRating}★)`,time:new Date().toISOString(),by:'Student'});
+        selectedStarRating=0; saveToLocal(); openTicketDetailModal(ticketId,'student');
+    }
+
+    function transferToDeveloper(ticketId) {
+        const t = tickets.find(x => x.id===ticketId); if (!t) return;
+        if (!confirm("Transfer this ticket to the software developer?")) return;
+        t.transferredToDev=true; t.transferredAt=new Date().toISOString(); t.studentRead=false;
+        t.timeline.push({action:'🔄 Issue transferred to Software Developer',time:new Date().toISOString(),by:'Admin'});
+        t.messages.push({by:'admin',text:'🔄 Your technical issue has been escalated to our software developer for resolution.',file:null,time:new Date().toISOString()});
+        t.updatedAt=new Date().toISOString(); saveToLocal();
+        openTicketDetailModal(ticketId,'admin'); setTimeout(()=>renderAdminTickets(),100);
+    }
+
+    function renderStuQueriesNotif() {
+        const area = document.getElementById('stu-queries-notif-area'); if (!area || !loggedInStudent) return;
+        const unread = tickets.filter(t => t.regNo===loggedInStudent.regNo && !t.studentRead);
+        area.innerHTML = unread.length>0 ? `<div class="notif-banner">🔔 ${unread.length} ticket(s) have new admin replies.</div>` : '';
+    }
+</script>
+</body>
+</html>
